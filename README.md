@@ -10,6 +10,30 @@ A repository named `documentation-standards` publishes the plugin
 The plugin manifest owns the namespace. The skill directory and the `name` in
 its `SKILL.md` both use the task name.
 
+## Install the authoring skill
+
+Register this repository as a marketplace and install its plugin in the host
+you use. Start a fresh session in your project, then select `template:new-skill`.
+
+**Claude Code**
+
+```sh
+claude plugin marketplace add tjentic/plugin-template
+claude plugin install template@tjentic-template --scope local
+```
+
+**Codex**
+
+```sh
+codex plugin marketplace add https://github.com/tjentic/plugin-template.git
+codex plugin add template@tjentic-template
+```
+
+The Codex install enables the plugin for your user. To scope it to one trusted
+project, set `enabled = false` in the user config under
+`[plugins."template@tjentic-template"]` and enable the same entry in the
+project's `.codex/config.toml`.
+
 ## Check a plugin
 
 Run the checker from this checkout against a plugin directory. Pass the
