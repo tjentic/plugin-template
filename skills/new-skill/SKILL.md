@@ -20,6 +20,16 @@ name and describe when the skill applies. Write the instructions the agent needs
 for that task. Link reusable references relative to the installed skill. Keep a
 single copy of the convention in its owning package.
 
+When the repository contains Python (including hook scripts and tests), merge
+the Python plugin selection and marketplace into both native project configs.
+Preserve the project's other plugins. The Python publisher maintains the
+[Claude settings](https://github.com/tjentic/python-standards/blob/main/.claude/settings.json)
+and [Codex settings](https://github.com/tjentic/python-standards/blob/main/.codex/config.toml).
+Install the plugin in a trusted contributor checkout, accept the host's hook
+review, and check that a fresh session receives a Python convention. Test a
+separate consumer to confirm that installing the new plugin respects that
+consumer's own selections.
+
 Run the [package checker](scripts/check_skills.py) against the target checkout
 using this template's locked uv project. Install the candidate in a disposable
 consumer. Verify its qualified name in Codex's skill picker and Claude Code's

@@ -1,5 +1,5 @@
-name: Check TJentic skill names
-description: Validate the plugin namespace and packaged skill names in the checked-out repository.
+name: Check TJentic plugin conventions
+description: Validate the plugin namespace and packaged skill names and check the contributor plugin selections in the checked-out repository.
 runs:
   using: composite
   steps:

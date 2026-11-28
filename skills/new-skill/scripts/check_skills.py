@@ -3,7 +3,9 @@
 import argparse
 import json
 import re
+import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import yaml
@@ -24,6 +26,64 @@ def frontmatter(path: Path) -> dict[str, object]:
     ):
         raise ValueError(f"{path}: expected skill metadata and instructions")
     return fields
+
+
+def has_python(root: Path) -> bool:
+    if (root / "pyproject.toml").is_file():
+        return True
+    files = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(root),
+            "ls-files",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+            "--",
+            "*.py",
+            "*.pyi",
+        ],
+        capture_output=True,
+        check=False,
+    )
+    if files.returncode == 0:
+        return bool(files.stdout)
+    # An unpacked plugin can also be checked before git init.
+    return any(root.rglob("*.py")) or any(root.rglob("*.pyi"))
+
+
+def check_python_plugin(root: Path) -> None:
+    claude_path = root / ".claude/settings.json"
+    codex_path = root / ".codex/config.toml"
+    plugin = "python@tjentic-python"
+    if not claude_path.is_file() or not codex_path.is_file():
+        raise ValueError(
+            f"Select {plugin} in .claude/settings.json and .codex/config.toml "
+            "for contributors to this Python code."
+        )
+    claude = json.loads(claude_path.read_text(encoding="utf-8-sig"))
+    codex = tomllib.loads(codex_path.read_text(encoding="utf-8"))
+    if claude.get("enabledPlugins", {}).get(plugin) is not True:
+        raise ValueError(f"{claude_path}: enable {plugin} under enabledPlugins")
+    if codex.get("plugins", {}).get(plugin, {}).get("enabled") is not True:
+        raise ValueError(f"{codex_path}: enable {plugin} under plugins")
+    market = "tjentic-python"
+    claude_source = (
+        claude.get("extraKnownMarketplaces", {}).get(market, {}).get("source", {})
+    )
+    codex_source = codex.get("marketplaces", {}).get(market, {})
+    if (claude_source.get("source"), claude_source.get("repo")) != (
+        "github",
+        "tjentic/python-standards",
+    ):
+        raise ValueError(f"{claude_path}: declare the {market} GitHub marketplace")
+    if (codex_source.get("source_type"), codex_source.get("source")) != (
+        "git",
+        "https://github.com/tjentic/python-standards.git",
+    ):
+        raise ValueError(f"{codex_path}: declare the {market} Git marketplace")
 
 
 def check(root: Path, repository: str) -> list[str]:
@@ -64,6 +124,8 @@ def check(root: Path, repository: str) -> list[str]:
         ):
             raise ValueError(f"{path}: describe when to use the skill")
         identities.append(f"{namespace}:{name}")
+    if has_python(root):
+        check_python_plugin(root)
     return identities
 
 

@@ -1,0 +1,6 @@
+[marketplaces.tjentic-python]
+source_type = "git"
+source = "https://github.com/tjentic/python-standards.git"
+
+[plugins."python@tjentic-python"]
+enabled = true

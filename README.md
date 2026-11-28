@@ -48,3 +48,9 @@ pinned to a reviewed commit. It checks all packaged skill names against the
 actual GitHub repository name. The action fails for a missing skill entry point,
 a mismatched manifest, or a skill name that repeats the namespace.
 [Example workflow](.github/workflows/skills.yml)
+
+For a repository with Python source, stubs, or a Python project file, the
+checker also requires `python@tjentic-python` to be enabled in both native
+project plugin sections. This applies to Python used in hooks, tools and tests.
+The checked-in settings in this template provide a starting point.
+[Claude settings](.claude/settings.json) · [Codex settings](.codex/config.toml)
