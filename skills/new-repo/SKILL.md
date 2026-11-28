@@ -17,13 +17,13 @@ catalog and repeat `--select <entry>` for intended stacks whose files do not
 exist yet. The command detects stacks with existing files.
 
 ```sh
-uv run --isolated --locked --project "$template_root" repo-standards apply "$repo"
-uv run --isolated --locked --project "$template_root" repo-standards check "$repo"
+uv run --isolated --locked --project "$template_root" repo-standards apply "$repo" --workflow
+uv run --isolated --locked --project "$template_root" repo-standards check "$repo" --workflow
 ```
 
-Review the changes to both native plugin sections. Install the repository
-standards workflow for future changes. Use the same catalog in CI and keep
-any existing build or test jobs. Plugin publishers can use the combined
+Review the changes to both native plugin sections. The generated workflow passes the same catalog and explicit selections to CI.
+Keep a custom CI catalog in the repository. For a repository with an existing
+standards job, omit `--workflow` and keep its policy inputs aligned. Plugin publishers can use the combined
 [skill workflow](../new-skill/assets/check-plugin.yml).
 In a trusted checkout, follow the host's project installation and hook review
 prompts and check that a selected rule reaches a fresh session.

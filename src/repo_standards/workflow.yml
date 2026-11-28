@@ -1,0 +1,7 @@
+name: Repository standards
+'on': [pull_request, merge_group]
+permissions:
+  contents: read
+jobs:
+  standards:
+    uses: tjentic/plugin-template/.github/workflows/repository-standards.yml@2bccd6a59dbebff50b3fb85782500fcdc07e9e55

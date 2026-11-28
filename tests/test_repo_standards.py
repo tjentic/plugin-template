@@ -88,3 +88,25 @@ def test_both_configs_validated_before_write(tmp_path: Path, existing: str) -> N
     assert failed.returncode != 0
     assert codex.read_text() == existing
     assert not (tmp_path / CLAUDE).exists()
+
+
+def test_workflow_carries_custom_policy_into_ci(tmp_path: Path) -> None:
+    import yaml
+
+    from repo_standards import WORKFLOW
+
+    catalog = tmp_path / "team.toml"
+    catalog.write_text(
+        '[marketplaces.team]\nclaude={source="github",repo="other/catalog"}\n'
+        'codex={source_type="git",source="https://example.org/plugins.git"}\n'
+        '[standards.docs]\nplugin="manuals@team"\n',
+        encoding="utf-8",
+    )
+    args = ["--catalog", str(catalog), "--select", "docs", "--workflow"]
+    assert command(tmp_path, "apply", *args).returncode == 0
+    job = yaml.safe_load((tmp_path / WORKFLOW).read_text())["jobs"]["standards"]
+    assert job["with"] == {"catalog": "team.toml", "select": "docs"}
+    assert command(tmp_path, "check", *args).returncode == 0
+    (tmp_path / WORKFLOW).write_text("custom workflow\n", encoding="utf-8")
+    assert command(tmp_path, "apply", *args).returncode != 0
+    assert (tmp_path / WORKFLOW).read_text() == "custom workflow\n"

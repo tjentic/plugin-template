@@ -17,12 +17,13 @@ repository. The CLI uses the same catalog for setup and CI. Run these commands
 from this template checkout or install the command with `uv tool install .`.
 
 ```sh
-uv run --locked repo-standards apply /path/to/project
-uv run --locked repo-standards check /path/to/project
+uv run --locked repo-standards apply /path/to/project --workflow
+uv run --locked repo-standards check /path/to/project --workflow
 ```
 
 Pass `--select ENTRY` to either command for a planned stack in an empty repo
-or an opt-in standard. Repeat the option for multiple entries. File detection
+or an opt-in standard. Repeat the option for multiple entries. With `--workflow`, setup writes a pinned CI caller and carries these choices into future checks. A custom CI catalog must be checked into that project.
+File detection
 includes tracked and unignored working files at any depth. Applying adds the
 required project selections for Claude Code and Codex and preserves unrelated
 settings. A conflicting marketplace source is reported for review. Each host

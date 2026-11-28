@@ -112,3 +112,33 @@ def render_updates(
             if merge(document, required):
                 updates[path] = tomlkit.dumps(document)
     return updates
+
+
+WORKFLOW = ".github/workflows/repository-standards.yml"
+
+
+def workflow_text(catalog_path: str | None = None, selected: Iterable[str] = ()) -> str:
+    """Build a reusable-workflow caller with the same policy as local setup."""
+    import yaml
+
+    source = files(__package__).joinpath("workflow.yml").read_text(encoding="utf-8")
+    choices = list(selected)
+    inputs = {}
+    if catalog_path:
+        inputs["catalog"] = catalog_path
+    if choices:
+        inputs["select"] = "\n".join(choices)
+    if not inputs:
+        return source
+    if any("${{" in value for value in inputs.values()):
+        raise ValueError(
+            "Workflow input values must be literal paths and catalog entries"
+        )
+    workflow = yaml.safe_load(source)
+    workflow["jobs"]["standards"]["with"] = inputs
+    return yaml.safe_dump(workflow, sort_keys=False)
+
+
+def starter_files(paths: Iterable[str]) -> dict[str, str]:
+    """Render native settings and the recurring check for a new scaffold."""
+    return {**settings_updates(paths, {}), WORKFLOW: workflow_text()}

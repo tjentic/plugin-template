@@ -12,7 +12,13 @@ from tempfile import NamedTemporaryFile, TemporaryDirectory, gettempdir
 from filelock import FileLock
 from tomlkit.exceptions import TOMLKitError
 
-from repo_standards import CLAUDE, CODEX, render_updates, required_entries
+from repo_standards import (
+    CLAUDE,
+    WORKFLOW,
+    render_updates,
+    required_entries,
+    workflow_text,
+)
 
 
 def project_paths(root: Path) -> list[str]:
@@ -43,27 +49,49 @@ def project_paths(root: Path) -> list[str]:
     ]
 
 
-def update(root: Path, catalog: Path | None, selected: list[str], apply: bool) -> bool:
+def update(
+    root: Path,
+    catalog: Path | None,
+    selected: list[str],
+    apply: bool,
+    workflow: bool = False,
+) -> bool:
     paths = project_paths(root)
     required = required_entries(paths, catalog, selected)
-    if not required:
+    if required:
+        print(
+            "Selected " + ", ".join(sorted(required[CLAUDE]["enabledPlugins"])),
+            file=sys.stderr,
+        )
+    else:
         print("No standards selected.", file=sys.stderr)
-        return True
-    plugins = sorted(required[CLAUDE]["enabledPlugins"])
-    print("Selected " + ", ".join(plugins), file=sys.stderr)
     existing = {}
-    for relative in (CLAUDE, CODEX):
+    for relative in required:
         path = root / relative
         if path.is_symlink() or path.parent.is_symlink():
             raise ValueError(f"Expected repository-owned settings at {path}")
         if path.exists():
             existing[relative] = path.read_text(encoding="utf-8-sig")
     updates = render_updates(required, existing)
+    if workflow:
+        path = root / WORKFLOW
+        if path.is_symlink() or any(
+            p.is_symlink() for p in path.parents if p.is_relative_to(root)
+        ):
+            raise ValueError(f"Expected repository-owned workflow at {path}")
+        reference = catalog.resolve().relative_to(root).as_posix() if catalog else None
+        desired = workflow_text(reference, selected)
+        if not path.exists():
+            updates[WORKFLOW] = desired
+        elif path.read_text(encoding="utf-8") != desired:
+            raise ValueError(
+                f"Existing workflow at {path} differs. Merge the standards job into it."
+            )
     for relative, body in updates.items():
         print(("Updating " if apply else "Update required in ") + relative)
         if apply:
             path = root / relative
-            path.parent.mkdir(exist_ok=True)
+            path.parent.mkdir(parents=True, exist_ok=True)
             with NamedTemporaryFile(dir=path.parent, delete=False) as output:
                 temporary = Path(output.name)
                 try:
@@ -88,6 +116,9 @@ def main() -> int:
         default=[],
         help="adopt a catalog entry before its files exist",
     )
+    parser.add_argument(
+        "--workflow", action="store_true", help="include the standards CI workflow"
+    )
     args = parser.parse_args()
     try:
         root = args.root.resolve(strict=True)
@@ -99,8 +130,8 @@ def main() -> int:
                 + ".lock"
             )
             with FileLock(str(lock), timeout=20):
-                update(root, args.catalog, args.select, True)
-        elif not update(root, args.catalog, args.select, False):
+                update(root, args.catalog, args.select, True, args.workflow)
+        elif not update(root, args.catalog, args.select, False, args.workflow):
             print(
                 "Run " + shlex.join(["repo-standards", "apply", *sys.argv[2:]]),
                 file=sys.stderr,
