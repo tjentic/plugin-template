@@ -1,0 +1,90 @@
+import json
+import subprocess
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from repo_standards import CLAUDE, CODEX
+
+
+def command(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["repo-standards", args[0], str(root), *args[1:]],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+
+
+def test_custom_catalog_and_manual_selection(tmp_path: Path) -> None:
+    root = tmp_path / "example"
+    root.mkdir()
+    (root / ".gitignore").write_text("build/\n", encoding="utf-8")
+    (root / "build").mkdir()
+    (root / "build/ignored.orbit").touch()
+    policy = tmp_path / "team.toml"
+    policy.write_text(
+        '[marketplaces.team]\nclaude = {source="git", url="https://example.org/plugins.git"}\n'
+        'codex = {source_type="git", source="https://example.org/plugins.git"}\n'
+        '[standards.space]\nplugin="cosmos@team"\nmatch=["*.orbit"]\n'
+        '[standards.coach]\nplugin="training@team"\n',
+        encoding="utf-8",
+    )
+    for git in (False, True):
+        if git:
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+        assert command(root, "check", "--catalog", str(policy)).returncode == 0
+        assert not (root / CLAUDE).exists()
+    (root / "sub").mkdir()
+    (root / "sub/pluto.orbit").touch()
+    (root / "example.py").touch()
+    missing = command(root, "check", "--catalog", str(policy))
+    assert missing.returncode == 1 and "repo-standards apply" in missing.stderr
+    assert not (root / CODEX).exists()
+    args = ["--catalog", str(policy), "--select", "coach"]
+    assert command(root, "apply", *args).returncode == 0
+    expected = {"cosmos@team", "training@team"}
+    assert set(json.loads((root / CLAUDE).read_text())["enabledPlugins"]) == expected
+    assert set(tomllib.loads((root / CODEX).read_text())["plugins"]) == expected
+    assert command(root, "check", *args).returncode == 0
+
+
+def test_second_stack_preserves_project_settings(tmp_path: Path) -> None:
+    codex = tmp_path / CODEX
+    codex.parent.mkdir()
+    codex.write_text(
+        '# keep this comment\n[plugins."other@team"]\nenabled = false\n',
+        encoding="utf-8",
+    )
+    first = command(tmp_path, "apply", "--select", "rust")
+    assert first.returncode == 0, first.stderr
+    (tmp_path / "Cargo.toml").touch()
+    (tmp_path / "hooks").mkdir()
+    (tmp_path / "hooks/update.py").touch()
+    assert command(tmp_path, "check").returncode == 1
+    assert command(tmp_path, "apply").returncode == 0
+    before = [p.read_bytes() for p in (codex, tmp_path / CLAUDE)]
+    assert "keep this comment" in codex.read_text()
+    assert tomllib.loads(codex.read_text())["plugins"] == {
+        "other@team": {"enabled": False},
+        "python@tjentic-python": {"enabled": True},
+        "rust@tjentic-rust": {"enabled": True},
+    }
+    assert command(tmp_path, "apply").returncode == 0
+    assert before == [p.read_bytes() for p in (codex, tmp_path / CLAUDE)]
+
+
+@pytest.mark.parametrize(
+    "existing", ["[broken", '[marketplaces.tjentic-rust]\nsource_type="local"\n']
+)
+def test_both_configs_validated_before_write(tmp_path: Path, existing: str) -> None:
+    codex = tmp_path / CODEX
+    codex.parent.mkdir()
+    codex.write_text(existing, encoding="utf-8")
+    (tmp_path / "Cargo.toml").touch()
+    failed = command(tmp_path, "apply")
+    assert failed.returncode != 0
+    assert codex.read_text() == existing
+    assert not (tmp_path / CLAUDE).exists()

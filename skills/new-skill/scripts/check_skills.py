@@ -3,12 +3,15 @@
 import argparse
 import json
 import re
+import shlex
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 import yaml
+from tomlkit.exceptions import TOMLKitError
+
+from repo_standards.cli import update
 
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 MANIFESTS = ("plugin.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json")
@@ -26,64 +29,6 @@ def frontmatter(path: Path) -> dict[str, object]:
     ):
         raise ValueError(f"{path}: expected skill metadata and instructions")
     return fields
-
-
-def has_python(root: Path) -> bool:
-    if (root / "pyproject.toml").is_file():
-        return True
-    files = subprocess.run(
-        [
-            "git",
-            "-C",
-            str(root),
-            "ls-files",
-            "-z",
-            "--cached",
-            "--others",
-            "--exclude-standard",
-            "--",
-            "*.py",
-            "*.pyi",
-        ],
-        capture_output=True,
-        check=False,
-    )
-    if files.returncode == 0:
-        return bool(files.stdout)
-    # An unpacked plugin can also be checked before git init.
-    return any(root.rglob("*.py")) or any(root.rglob("*.pyi"))
-
-
-def check_python_plugin(root: Path) -> None:
-    claude_path = root / ".claude/settings.json"
-    codex_path = root / ".codex/config.toml"
-    plugin = "python@tjentic-python"
-    if not claude_path.is_file() or not codex_path.is_file():
-        raise ValueError(
-            f"Select {plugin} in .claude/settings.json and .codex/config.toml "
-            "for contributors to this Python code."
-        )
-    claude = json.loads(claude_path.read_text(encoding="utf-8-sig"))
-    codex = tomllib.loads(codex_path.read_text(encoding="utf-8"))
-    if claude.get("enabledPlugins", {}).get(plugin) is not True:
-        raise ValueError(f"{claude_path}: enable {plugin} under enabledPlugins")
-    if codex.get("plugins", {}).get(plugin, {}).get("enabled") is not True:
-        raise ValueError(f"{codex_path}: enable {plugin} under plugins")
-    market = "tjentic-python"
-    claude_source = (
-        claude.get("extraKnownMarketplaces", {}).get(market, {}).get("source", {})
-    )
-    codex_source = codex.get("marketplaces", {}).get(market, {})
-    if (claude_source.get("source"), claude_source.get("repo")) != (
-        "github",
-        "tjentic/python-standards",
-    ):
-        raise ValueError(f"{claude_path}: declare the {market} GitHub marketplace")
-    if (codex_source.get("source_type"), codex_source.get("source")) != (
-        "git",
-        "https://github.com/tjentic/python-standards.git",
-    ):
-        raise ValueError(f"{codex_path}: declare the {market} Git marketplace")
 
 
 def check(root: Path, repository: str) -> list[str]:
@@ -124,8 +69,6 @@ def check(root: Path, repository: str) -> list[str]:
         ):
             raise ValueError(f"{path}: describe when to use the skill")
         identities.append(f"{namespace}:{name}")
-    if has_python(root):
-        check_python_plugin(root)
     return identities
 
 
@@ -133,10 +76,26 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--repository-name", help="GitHub repository name")
+    parser.add_argument("--catalog", type=Path)
+    parser.add_argument("--select", action="append", default=[])
     args = parser.parse_args()
     try:
         names = check(args.root, args.repository_name or args.root.resolve().name)
-    except (OSError, ValueError, yaml.YAMLError) as error:
+        if not update(args.root.resolve(), args.catalog, args.select, False):
+            fix = ["repo-standards", "apply", str(args.root)]
+            if args.catalog:
+                fix.extend(["--catalog", str(args.catalog)])
+            for entry in args.select:
+                fix.extend(["--select", entry])
+            raise ValueError("Run " + shlex.join(fix))
+    except (
+        OSError,
+        ValueError,
+        TypeError,
+        TOMLKitError,
+        subprocess.CalledProcessError,
+        yaml.YAMLError,
+    ) as error:
         print(error, file=sys.stderr)
         return 1
     print("\n".join(names))

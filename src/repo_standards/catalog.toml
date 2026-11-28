@@ -1,0 +1,15 @@
+[marketplaces.tjentic-python]
+claude = { source = "github", repo = "tjentic/python-standards" }
+codex = { source_type = "git", source = "https://github.com/tjentic/python-standards.git" }
+
+[marketplaces.tjentic-rust]
+claude = { source = "github", repo = "tjentic/rust-standards" }
+codex = { source_type = "git", source = "https://github.com/tjentic/rust-standards.git" }
+
+[standards.python]
+plugin = "python@tjentic-python"
+match = ["pyproject.toml", "*.py", "*.pyi"]
+
+[standards.rust]
+plugin = "rust@tjentic-rust"
+match = ["Cargo.toml", "*.rs"]

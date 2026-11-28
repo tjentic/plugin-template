@@ -1,5 +1,15 @@
-name: Check TJentic plugin conventions
-description: Validate the plugin namespace and packaged skill names and check the contributor plugin selections in the checked-out repository.
+name: Check repository standards
+description: Check project plugin selections against a catalog and optionally check published skill names.
+inputs:
+  catalog:
+    description: Path to a TOML catalog in the checked-out repository. Defaults to the bundled catalog.
+    required: false
+  select:
+    description: Explicit catalog entries, one per line, in addition to file detection.
+    required: false
+  check-skills:
+    description: Also validate plugin skill names.
+    default: 'true'
 runs:
   using: composite
   steps:
@@ -7,7 +17,25 @@ runs:
       with:
         enable-cache: false
     - shell: bash
+      env:
+        CATALOG: ${{ inputs.catalog }}
+        SELECT: ${{ inputs.select }}
+        CHECK_SKILLS: ${{ inputs.check-skills }}
+      working-directory: ${{ github.workspace }}
       run: |
-        uv run --no-dev --locked --project "$GITHUB_ACTION_PATH" python \
-          "$GITHUB_ACTION_PATH/skills/new-skill/scripts/check_skills.py" \
-          "$GITHUB_WORKSPACE" --repository-name "${GITHUB_REPOSITORY#*/}"
+        args=()
+        if [[ -n "$CATALOG" ]]; then args+=(--catalog "$CATALOG"); fi
+        while IFS= read -r choice; do
+          if [[ -n "$choice" ]]; then args+=(--select "$choice"); fi
+        done <<< "$SELECT"
+        case "$CHECK_SKILLS" in
+          true)
+            uv run --no-dev --locked --project "$GITHUB_ACTION_PATH" python \
+              "$GITHUB_ACTION_PATH/skills/new-skill/scripts/check_skills.py" . \
+              --repository-name "${GITHUB_REPOSITORY#*/}" "${args[@]}"
+            ;;
+          false)
+            uv run --no-dev --locked --project "$GITHUB_ACTION_PATH" repo-standards check . "${args[@]}"
+            ;;
+          *) echo 'check-skills accepts true or false' >&2; exit 2 ;;
+        esac
