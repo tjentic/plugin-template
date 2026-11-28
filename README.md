@@ -10,7 +10,34 @@ A repository named `documentation-standards` publishes the plugin
 The plugin manifest owns the namespace. The skill directory and the `name` in
 its `SKILL.md` both use the task name.
 
-## Install the authoring skill
+## Set up a repository
+
+Invoke `template:new-repo` to select contributor standards for a new or existing
+repository. The CLI uses the same catalog for setup and CI. Run these commands
+from this template checkout or install the command with `uv tool install .`.
+
+```sh
+uv run --locked repo-standards apply /path/to/project --workflow
+uv run --locked repo-standards check /path/to/project --workflow
+```
+
+Pass `--select ENTRY` to either command for a planned stack in an empty repo
+or an opt-in standard. Repeat the option for multiple entries. With `--workflow`, setup writes a pinned CI caller and carries these choices into future checks. A custom CI catalog must be checked into that project.
+File detection
+includes tracked and unignored working files at any depth. Applying adds the
+required project selections for Claude Code and Codex and preserves unrelated
+settings. A conflicting marketplace source is reported for review. Each host
+retains its usual installation and trust steps.
+
+The default catalog maps Python and Rust to their publishers. Pass
+`--catalog /path/to/team.toml` to use another team's policy. Each standard
+names a fully qualified plugin and optional case-sensitive path patterns
+(`PurePosixPath.match` semantics). Each marketplace supplies its native Claude
+source and Codex source table. Multiple standards can share a marketplace.
+The catalog is data and carries no commands to execute.
+[Default catalog](src/repo_standards/catalog.toml) · [Repository skill](skills/new-repo/SKILL.md)
+
+## Install the authoring skills
 
 Register this repository as a marketplace and install its plugin in the host
 you use. Start a fresh session in your project, then select `template:new-skill`.
@@ -49,8 +76,6 @@ actual GitHub repository name. The action fails for a missing skill entry point,
 a mismatched manifest, or a skill name that repeats the namespace.
 [Consumer workflow](skills/new-skill/assets/check-plugin.yml)
 
-For a repository with Python source, stubs, or a Python project file, the
-checker also requires `python@tjentic-python` to be enabled in both native
-project plugin sections. This applies to Python used in hooks, tools and tests.
-The checked-in settings in this template provide a starting point.
-[Claude settings](.claude/settings.json) · [Codex settings](.codex/config.toml)
+The action also checks catalog-selected standards. Use the action input
+`check-skills: false` in ordinary repositories and `catalog` to supply a
+custom catalog path in the checkout.
