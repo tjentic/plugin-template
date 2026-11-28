@@ -12,7 +12,7 @@ from tempfile import NamedTemporaryFile, TemporaryDirectory, gettempdir
 from filelock import FileLock
 from tomlkit.exceptions import TOMLKitError
 
-from repo_standards import (
+from repo_standards.selection import (
     CLAUDE,
     WORKFLOW,
     render_updates,

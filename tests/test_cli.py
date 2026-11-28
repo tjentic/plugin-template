@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from repo_standards import CLAUDE, CODEX
+from repo_standards.selection import CLAUDE, CODEX
 
 
 def command(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -93,7 +93,7 @@ def test_both_configs_validated_before_write(tmp_path: Path, existing: str) -> N
 def test_workflow_carries_custom_policy_into_ci(tmp_path: Path) -> None:
     import yaml
 
-    from repo_standards import WORKFLOW
+    from repo_standards.selection import WORKFLOW
 
     catalog = tmp_path / "team.toml"
     catalog.write_text(
