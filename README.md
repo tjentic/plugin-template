@@ -47,7 +47,7 @@ For CI, check out the consumer and run the `tjentic/plugin-template` action
 pinned to a reviewed commit. It checks all packaged skill names against the
 actual GitHub repository name. The action fails for a missing skill entry point,
 a mismatched manifest, or a skill name that repeats the namespace.
-[Example workflow](.github/workflows/skills.yml)
+[Consumer workflow](skills/new-skill/assets/check-plugin.yml)
 
 For a repository with Python source, stubs, or a Python project file, the
 checker also requires `python@tjentic-python` to be enabled in both native

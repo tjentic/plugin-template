@@ -30,6 +30,10 @@ review, and check that a fresh session receives a Python convention. Test a
 separate consumer to confirm that installing the new plugin respects that
 consumer's own selections.
 
+For a new TJentic plugin repository, install the [consumer CI workflow](assets/check-plugin.yml)
+in `.github/workflows/` so the same check runs for later contributors. If the target
+already checks its plugin, keep its workflow and update the pinned action as needed.
+
 Run the [package checker](scripts/check_skills.py) against the target checkout
 using this template's locked uv project. Install the candidate in a disposable
 consumer. Verify its qualified name in Codex's skill picker and Claude Code's
