@@ -93,6 +93,7 @@ def test_both_configs_validated_before_write(tmp_path: Path, existing: str) -> N
 def test_workflow_carries_custom_policy_into_ci(tmp_path: Path) -> None:
     import yaml
 
+    from repo_standards import starter_files
     from repo_standards.selection import WORKFLOW
 
     catalog = tmp_path / "team.toml"
@@ -102,6 +103,10 @@ def test_workflow_carries_custom_policy_into_ci(tmp_path: Path) -> None:
         '[standards.docs]\nplugin="manuals@team"\n',
         encoding="utf-8",
     )
+    scaffold = starter_files(["source.file"], catalog=catalog, selected=["docs"])
+    assert scaffold[".github/standards-catalog.toml"] == catalog.read_text()
+    caller = yaml.safe_load(scaffold[WORKFLOW])["jobs"]["standards"]["with"]
+    assert caller == {"catalog": ".github/standards-catalog.toml", "select": "docs"}
     args = ["--catalog", str(catalog), "--select", "docs", "--workflow"]
     assert command(tmp_path, "apply", *args).returncode == 0
     job = yaml.safe_load((tmp_path / WORKFLOW).read_text())["jobs"]["standards"]

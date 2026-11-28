@@ -141,6 +141,15 @@ def workflow_text(catalog_path: str | None = None, selected: Iterable[str] = ())
     return yaml.safe_dump(workflow, sort_keys=False)
 
 
-def starter_files(paths: Iterable[str]) -> dict[str, str]:
-    """Render native settings and the recurring check for a new scaffold."""
-    return {**settings_updates(paths, {}), WORKFLOW: workflow_text()}
+def starter_files(
+    paths: Iterable[str], *, catalog: Path | None = None, selected: Iterable[str] = ()
+) -> dict[str, str]:
+    """Use the same policy for the new repository and its future CI runs."""
+    choices = tuple(selected)
+    rendered = settings_updates(paths, {}, catalog=catalog, selected=choices)
+    reference = None
+    if catalog is not None:
+        reference = ".github/standards-catalog.toml"
+        rendered[reference] = catalog.read_text(encoding="utf-8")
+    rendered[WORKFLOW] = workflow_text(reference, choices)
+    return rendered
