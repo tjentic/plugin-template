@@ -1,0 +1,13 @@
+name: Check TJentic skill names
+description: Validate the plugin namespace and packaged skill names in the checked-out repository.
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884
+      with:
+        enable-cache: false
+    - shell: bash
+      run: |
+        uv run --no-dev --locked --project "$GITHUB_ACTION_PATH" python \
+          "$GITHUB_ACTION_PATH/skills/new-skill/scripts/check_skills.py" \
+          "$GITHUB_WORKSPACE" --repository-name "${GITHUB_REPOSITORY#*/}"
