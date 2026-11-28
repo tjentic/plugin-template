@@ -1,0 +1,12 @@
+name: Plugin
+on: [push, pull_request, merge_group]
+permissions:
+  contents: read
+jobs:
+  skills:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: tjentic/plugin-template@09a670d94b3398017bf3c233e618ca7111df048e
