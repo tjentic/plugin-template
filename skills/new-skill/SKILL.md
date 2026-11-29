@@ -25,8 +25,18 @@ entries. Preserve Git repository URLs and language package names.
 
 Create `skills/<task>/SKILL.md` with YAML frontmatter. Set `name` to the directory
 name and describe when the skill applies. Write the instructions the agent needs
-for that task. Link reusable references relative to the installed skill. Keep a
-single copy of the convention in its owning package.
+for that task.
+
+Write each convention in full in the one skill that applies it, named by its
+subject, such as `rust:error-handling`. That `SKILL.md` is the rule's only
+home: a host loads only the skill's body and reads a linked file only if the
+model chooses to, so a skill that points to a rule elsewhere can be skipped. Put
+the checks for the rule after its text in the same skill. Give each convention
+its own skill instead of an umbrella skill that lists several. Never add
+`standards/convention/`. A skill may link to sibling skills and to files in its
+own directory. To send a convention at session start as well, name its skill in
+the plugin's `SessionStart` hook, as [template:new-hook](../new-hook/SKILL.md)
+describes.
 
 Use [template:new-repo](../new-repo/SKILL.md) to select contributor standards
 for the repository's implementation, hooks and tests. Check that a fresh

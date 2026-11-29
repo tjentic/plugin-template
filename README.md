@@ -41,7 +41,8 @@ settings. A conflicting marketplace source is reported for review. Each host
 retains its usual installation and trust steps.
 
 The default catalog maps Python and Rust to their publishers and offers the
-SeaORM and SQLx plugins, and the learning plugin, by explicit selection. An entry without patterns is
+Diesel, SeaORM and SQLx plugins, and the documentation and learning plugins, by
+explicit selection. An entry without patterns is
 never detected from files. Pass
 `--catalog /path/to/team.toml` to use another team's policy. Each standard
 names a fully qualified plugin and optional case-sensitive path patterns
@@ -86,7 +87,10 @@ uv run --locked python skills/new-skill/scripts/check_skills.py /path/to/documen
 For CI, check out the consumer and run the `tjentic/plugin-template` action
 pinned to a reviewed commit. It checks all packaged skill names against the
 actual GitHub repository name. The action fails for a missing skill entry point,
-a mismatched manifest, or a skill name that repeats the namespace.
+a mismatched manifest, or a skill name that repeats the namespace. It also fails
+when a rule lives outside the skill that applies it: a file under
+`standards/convention/`, or a skill linking to Markdown in the plugin outside
+`skills/`. Write each convention in full in its own skill.
 [Consumer workflow](skills/new-skill/assets/check-plugin.yml)
 
 The action also checks catalog-selected standards. Use the action input

@@ -15,6 +15,8 @@ from repo_standards.cli import update
 
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 MANIFESTS = ("plugin.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json")
+FENCE = re.compile(r"^(`{3,}|~{3,}).*?^\1[ \t]*$", re.MULTILINE | re.DOTALL)
+LINK = re.compile(r"\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
 
 
 def frontmatter(path: Path) -> dict[str, object]:
@@ -29,6 +31,28 @@ def frontmatter(path: Path) -> dict[str, object]:
     ):
         raise ValueError(f"{path}: expected skill metadata and instructions")
     return fields
+
+
+def pointers(root: Path, skill: Path) -> list[str]:
+    """List links from a skill to Markdown in its plugin that lives outside skills/.
+
+    A host loads only the skill's body and reads a linked file only if the model
+    chooses to, so a rule kept elsewhere in the plugin can be skipped.
+    """
+    text = FENCE.sub("", skill.read_text(encoding="utf-8"))
+    found = []
+    for target in LINK.findall(text):
+        path = target.partition("#")[0]
+        if not path or "://" in path or path.startswith("mailto:"):
+            continue
+        resolved = (skill.parent / path).resolve()
+        if (
+            resolved.is_relative_to(root.resolve())
+            and not resolved.is_relative_to((root / "skills").resolve())
+            and (resolved.suffix == ".md" or any(resolved.glob("*.md")))
+        ):
+            found.append(target)
+    return found
 
 
 def check(root: Path, repository: str) -> list[str]:
@@ -55,6 +79,11 @@ def check(root: Path, repository: str) -> list[str]:
     )
     if not skills:
         raise ValueError("Expected at least one skills/<task>/SKILL.md")
+    conventions = root / "standards" / "convention"
+    if conventions.is_dir() and any(conventions.iterdir()):
+        raise ValueError(
+            f"{conventions}: move each convention into the SKILL.md that applies it"
+        )
     identities = []
     for path in skills:
         fields = frontmatter(path)
@@ -68,6 +97,11 @@ def check(root: Path, repository: str) -> list[str]:
             or not str(fields["description"]).strip()
         ):
             raise ValueError(f"{path}: describe when to use the skill")
+        if linked := pointers(root, path):
+            raise ValueError(
+                f"{path}: put the rule in this skill instead of linking to "
+                + ", ".join(linked)
+            )
         identities.append(f"{namespace}:{name}")
     return identities
 
