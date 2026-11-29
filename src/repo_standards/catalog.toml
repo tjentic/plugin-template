@@ -6,6 +6,10 @@ codex = { source_type = "git", source = "https://github.com/tjentic/python-stand
 claude = { source = "github", repo = "tjentic/rust-standards" }
 codex = { source_type = "git", source = "https://github.com/tjentic/rust-standards.git" }
 
+[marketplaces.tjentic-documentation]
+claude = { source = "github", repo = "tjentic/documentation-standards" }
+codex = { source_type = "git", source = "https://github.com/tjentic/documentation-standards.git" }
+
 [marketplaces.tjentic-learning]
 claude = { source = "github", repo = "tjentic/learning-standards" }
 codex = { source_type = "git", source = "https://github.com/tjentic/learning-standards.git" }
@@ -27,6 +31,10 @@ plugin = "seaorm@tjentic-rust"
 
 [standards.sqlx]
 plugin = "sqlx@tjentic-rust"
+
+# Every repository has Markdown, so documentation is never detected. Select it explicitly.
+[standards.documentation]
+plugin = "documentation@tjentic-documentation"
 
 # Learning has no file to detect. Select it explicitly in a project that teaches.
 [standards.learning]

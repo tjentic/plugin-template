@@ -12,7 +12,7 @@ nothing else can do the job.
 | Need | Use instead of a new hook |
 |---|---|
 | Conventions the agent follows | a skill the agent loads when relevant |
-| Convention files in every session | plugin-tools' `load_markdown.py` on `SessionStart` |
+| A convention's full text in every session | plugin-tools' `load_markdown.py` on `SessionStart`, naming the convention's skills |
 | Enforcing a rule | lint, type checks and tests in CI |
 | Forbidding a command or path | native permission deny rules |
 

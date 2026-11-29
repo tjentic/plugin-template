@@ -19,7 +19,9 @@ uv run --isolated --locked --project "$template_root" python \
 It prints each published identity, such as `rust:review`. It fails for a
 missing `skills/<task>/SKILL.md`, a manifest whose namespace differs from the
 repository, a skill name that differs from its directory or repeats the
-namespace, or missing contributor-standards selections. Fix a missing selection
+namespace, a file under `standards/convention/`, a skill that links to Markdown
+in the plugin outside `skills/` instead of holding the rule itself, or missing
+contributor-standards selections. Fix a missing selection
 with the `repo-standards apply` command it prints.
 
 When the plugin has `hooks/hooks.json`, also run the bundle check from the

@@ -140,22 +140,25 @@ def test_bundled_frameworks_need_explicit_selection(tmp_path: Path) -> None:
     assert command(tmp_path, "check", *args).returncode == 0
 
 
-def test_learning_needs_explicit_selection(tmp_path: Path) -> None:
+@pytest.mark.parametrize("entry", ["learning", "documentation"])
+def test_entry_needs_explicit_selection(tmp_path: Path, entry: str) -> None:
     (tmp_path / "pyproject.toml").write_text(
         "[project]\nname = 'x'\n", encoding="utf-8"
     )
+    (tmp_path / "README.md").write_text("# x\n", encoding="utf-8")
     assert command(tmp_path, "apply").returncode == 0
     detected = json.loads((tmp_path / CLAUDE).read_text())["enabledPlugins"]
     assert set(detected) == {"python@tjentic-python"}
-    args = ["--select", "learning"]
+    args = ["--select", entry]
+    plugin = f"{entry}@tjentic-{entry}"
     assert command(tmp_path, "check", *args).returncode == 1
     assert command(tmp_path, "apply", *args).returncode == 0
     claude = json.loads((tmp_path / CLAUDE).read_text())
-    assert claude["enabledPlugins"]["learning@tjentic-learning"] is True
-    assert claude["extraKnownMarketplaces"]["tjentic-learning"]["source"] == {
+    assert claude["enabledPlugins"][plugin] is True
+    assert claude["extraKnownMarketplaces"][f"tjentic-{entry}"]["source"] == {
         "source": "github",
-        "repo": "tjentic/learning-standards",
+        "repo": f"tjentic/{entry}-standards",
     }
     codex = tomllib.loads((tmp_path / CODEX).read_text())
-    assert codex["plugins"]["learning@tjentic-learning"]["enabled"] is True
+    assert codex["plugins"][plugin]["enabled"] is True
     assert command(tmp_path, "check", *args).returncode == 0
