@@ -141,7 +141,9 @@ def test_bundled_frameworks_need_explicit_selection(tmp_path: Path) -> None:
 
 
 def test_learning_needs_explicit_selection(tmp_path: Path) -> None:
-    (tmp_path / "pyproject.toml").write_text("[project]\nname = 'x'\n", encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text(
+        "[project]\nname = 'x'\n", encoding="utf-8"
+    )
     assert command(tmp_path, "apply").returncode == 0
     detected = json.loads((tmp_path / CLAUDE).read_text())["enabledPlugins"]
     assert set(detected) == {"python@tjentic-python"}
