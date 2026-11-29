@@ -115,3 +115,26 @@ def test_workflow_carries_custom_policy_into_ci(tmp_path: Path) -> None:
     (tmp_path / WORKFLOW).write_text("custom workflow\n", encoding="utf-8")
     assert command(tmp_path, "apply", *args).returncode != 0
     assert (tmp_path / WORKFLOW).read_text() == "custom workflow\n"
+
+
+def test_bundled_frameworks_need_explicit_selection(tmp_path: Path) -> None:
+    (tmp_path / "Cargo.toml").write_text(
+        '[dependencies]\ndiesel = "2"\nsea-orm = "1"\nsqlx = "0.8"\n', encoding="utf-8"
+    )
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src/main.rs").write_text("use sea_orm::Database;\n", encoding="utf-8")
+    assert command(tmp_path, "apply").returncode == 0
+    detected = json.loads((tmp_path / CLAUDE).read_text())["enabledPlugins"]
+    assert set(detected) == {"rust@tjentic-rust"}
+    args = ["--select", "diesel", "--select", "seaorm", "--select", "sqlx"]
+    assert command(tmp_path, "check", *args).returncode == 1
+    assert command(tmp_path, "apply", *args).returncode == 0
+    codex = tomllib.loads((tmp_path / CODEX).read_text())
+    assert set(codex["plugins"]) == {
+        "rust@tjentic-rust",
+        "diesel@tjentic-rust",
+        "seaorm@tjentic-rust",
+        "sqlx@tjentic-rust",
+    }
+    assert set(codex["marketplaces"]) == {"tjentic-rust"}
+    assert command(tmp_path, "check", *args).returncode == 0
