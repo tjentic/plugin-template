@@ -15,6 +15,9 @@ plugin = "rust@tjentic-rust"
 match = ["Cargo.toml", "*.rs"]
 
 # File names cannot identify these frameworks. Select them explicitly.
+[standards.diesel]
+plugin = "diesel@tjentic-rust"
+
 [standards.seaorm]
 plugin = "seaorm@tjentic-rust"
 
