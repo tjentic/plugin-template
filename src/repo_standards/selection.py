@@ -1,17 +1,27 @@
-"""Select contributor plugins from a declarative catalog."""
+"""Select contributor plugins from the tjentic marketplace's plugin list."""
 
 import json
-import tomllib
 from collections.abc import Iterable, MutableMapping
 from importlib.resources import files
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 from typing import Any
 
 import tomlkit
 import yaml
+from marketplace.catalog import ORGANIZATION, Catalog, repository_url
+
+from repo_standards.errors import RepoStandardsError
+from repo_standards.plugins import MARKETPLACE_REPOSITORY, published_catalog
 
 CLAUDE = ".claude/settings.json"
 CODEX = ".codex/config.toml"
+# Before the central marketplace, each publisher was its own `tjentic-<publisher>`
+# marketplace. Applying removes them and the plugins installed from them.
+RETIRED_MARKETPLACE_PREFIX = "tjentic-"
+
+
+class SelectionError(RepoStandardsError):
+    """The requested plugins or the project's settings cannot be reconciled."""
 
 
 def table(value: Any, name: str) -> MutableMapping[str, Any]:
@@ -20,52 +30,94 @@ def table(value: Any, name: str) -> MutableMapping[str, Any]:
     return value
 
 
-def matches_files(paths: list[PurePosixPath], patterns: list[str]) -> bool:
+def matches_files(paths: list[PurePosixPath], patterns: Iterable[str]) -> bool:
     for pattern in patterns:
         if any(path.match(pattern, case_sensitive=True) for path in paths):
             return True
     return False
 
 
+def with_dependencies(catalog: Catalog, names: Iterable[str]) -> list[str]:
+    """Name each plugin once, with every plugin it needs, because Codex installs none."""
+    found: set[str] = set()
+    pending = list(names)
+    while pending:
+        name = pending.pop()
+        if name not in found:
+            found.add(name)
+            pending.extend(catalog.plugins[name].dependencies)
+    return sorted(found)
+
+
 def required_entries(
-    paths: Iterable[str], catalog: Path | None, selected: Iterable[str]
+    paths: Iterable[str], catalog: Catalog | None, selected: Iterable[str]
 ) -> dict[str, dict[str, Any]]:
-    source = catalog or files(__package__).joinpath("catalog.toml")
-    policy = tomllib.loads(source.read_text(encoding="utf-8"))
-    standards = table(policy.get("standards"), "standards")
-    markets = table(policy.get("marketplaces"), "marketplaces")
+    """Settings each host needs: the plugins the files detect or the caller names.
+
+    `catalog` is the plugin list; it defaults to the marketplace's published one.
+    """
+    catalog = published_catalog() if catalog is None else catalog
     wanted = set(selected)
-    if missing := wanted.difference(standards):
-        raise ValueError(f"Unknown standards: {', '.join(sorted(missing))}")
+    if missing := wanted.difference(catalog.plugins):
+        raise SelectionError(
+            f"Unknown plugins: {', '.join(sorted(missing))}. "
+            f"Choose from: {', '.join(sorted(catalog.plugins))}"
+        )
     names = [PurePosixPath(path) for path in paths]
-    claude: dict[str, Any] = {"extraKnownMarketplaces": {}, "enabledPlugins": {}}
-    codex: dict[str, Any] = {"marketplaces": {}, "plugins": {}}
-    for key, raw in standards.items():
-        entry = table(raw, key)
-        plugin = entry.get("plugin")
-        if not isinstance(plugin, str) or plugin.count("@") != 1:
-            raise ValueError(f"{key}: expected plugin@marketplace")
-        name, market = plugin.split("@")
-        if not name or not market or market not in markets:
-            raise ValueError(
-                f"{key}: unknown marketplace or empty plugin name: {plugin}"
-            )
-        patterns = entry.get("match", [])
-        if not isinstance(patterns, list) or not all(
-            isinstance(pattern, str) and pattern for pattern in patterns
-        ):
-            raise ValueError(f"{key}.match must be a list of glob patterns")
-        if key not in wanted and not matches_files(names, patterns):
-            continue
-        provider = table(markets[market], market)
-        for host in ("claude", "codex"):
-            if not table(provider.get(host), f"{market}.{host}"):
-                raise ValueError(f"{market}.{host} needs a marketplace source")
-        claude["enabledPlugins"][plugin] = True
-        codex["plugins"][plugin] = {"enabled": True}
-        claude["extraKnownMarketplaces"][market] = {"source": provider["claude"]}
-        codex["marketplaces"][market] = provider["codex"]
-    return {CLAUDE: claude, CODEX: codex} if codex["plugins"] else {}
+    detected = [
+        name
+        for name, plugin in catalog.plugins.items()
+        if name in wanted or matches_files(names, plugin.match)
+    ]
+    if not detected:
+        return {}
+    plugins = [
+        f"{name}@{catalog.name}" for name in with_dependencies(catalog, detected)
+    ]
+    claude: dict[str, Any] = {
+        "extraKnownMarketplaces": {
+            catalog.name: {
+                "source": {
+                    "source": "github",
+                    "repo": f"{ORGANIZATION}/{MARKETPLACE_REPOSITORY}",
+                }
+            }
+        },
+        "enabledPlugins": dict.fromkeys(plugins, True),
+    }
+    codex: dict[str, Any] = {
+        "marketplaces": {
+            catalog.name: {
+                "source_type": "git",
+                "source": repository_url(MARKETPLACE_REPOSITORY),
+            }
+        },
+        "plugins": {plugin: {"enabled": True} for plugin in plugins},
+    }
+    return {CLAUDE: claude, CODEX: codex}
+
+
+def is_retired(name: str) -> bool:
+    """Whether a marketplace name, or a `plugin@marketplace` key, is a retired one."""
+    return name.rpartition("@")[2].startswith(RETIRED_MARKETPLACE_PREFIX)
+
+
+def retire(
+    settings: MutableMapping[str, Any], marketplaces: str, plugins: str
+) -> list[str]:
+    """Remove the retired per-publisher marketplaces and their plugins.
+
+    `marketplaces` and `plugins` name the host's two sections. Anything else in
+    them, including another team's marketplace, stays.
+    """
+    removed = []
+    for section in (marketplaces, plugins):
+        entries = settings.get(section)
+        if isinstance(entries, MutableMapping):
+            for name in [name for name in entries if is_retired(name)]:
+                del entries[name]
+                removed.append(f"{section}.{name}")
+    return removed
 
 
 def merge(
@@ -86,7 +138,7 @@ def merge(
                 settings[key] = True
                 changes.append(".".join(path))
         elif settings[key] != expected:
-            raise ValueError(f"Conflicting marketplace setting at {'.'.join(path)}")
+            raise SelectionError(f"Conflicting marketplace setting at {'.'.join(path)}")
     return changes
 
 
@@ -94,7 +146,7 @@ def settings_updates(
     paths: Iterable[str],
     existing: dict[str, str],
     *,
-    catalog: Path | None = None,
+    catalog: Catalog | None = None,
     selected: Iterable[str] = (),
 ) -> dict[str, str]:
     """Render only the files that need changes; generators can pass planned paths."""
@@ -108,48 +160,43 @@ def render_updates(
     for path, required in entries.items():
         current = existing.get(path)
         if path == CLAUDE:
-            data = json.loads(current) if current is not None else {}
-            if merge(table(data, path), required):
+            data = table(json.loads(current) if current is not None else {}, path)
+            changed = retire(data, "extraKnownMarketplaces", "enabledPlugins")
+            if merge(data, required) or changed:
                 updates[path] = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
         else:
             document = tomlkit.parse(current or "")
-            if merge(document, required):
-                updates[path] = tomlkit.dumps(document)
+            changed = retire(document, "marketplaces", "plugins")
+            if merge(document, required) or changed:
+                # Removing the first table leaves its blank separator line behind.
+                updates[path] = tomlkit.dumps(document).lstrip("\n")
     return updates
 
 
 WORKFLOW = ".github/workflows/repository-standards.yml"
 
 
-def workflow_text(catalog_path: str | None = None, selected: Iterable[str] = ()) -> str:
-    """Build a reusable-workflow caller with the same policy as local setup."""
+def workflow_text(selected: Iterable[str] = ()) -> str:
+    """Build a reusable-workflow caller that makes CI select what local setup did."""
     source = files(__package__).joinpath("workflow.yml").read_text(encoding="utf-8")
     choices = list(selected)
-    inputs = {}
-    if catalog_path:
-        inputs["catalog"] = catalog_path
-    if choices:
-        inputs["select"] = "\n".join(choices)
-    if not inputs:
+    if not choices:
         return source
-    if any("${{" in value for value in inputs.values()):
-        raise ValueError(
-            "Workflow input values must be literal paths and catalog entries"
-        )
+    if any("${{" in choice for choice in choices):
+        raise SelectionError("Workflow inputs must be literal plugin names")
     workflow = yaml.safe_load(source)
-    workflow["jobs"]["standards"]["with"] = inputs
+    workflow["jobs"]["standards"]["with"] = {"select": "\n".join(choices)}
     return yaml.safe_dump(workflow, sort_keys=False)
 
 
 def starter_files(
-    paths: Iterable[str], *, catalog: Path | None = None, selected: Iterable[str] = ()
+    paths: Iterable[str],
+    *,
+    catalog: Catalog | None = None,
+    selected: Iterable[str] = (),
 ) -> dict[str, str]:
     """Use the same policy for the new repository and its future CI runs."""
     choices = tuple(selected)
     rendered = settings_updates(paths, {}, catalog=catalog, selected=choices)
-    reference = None
-    if catalog is not None:
-        reference = ".github/standards-catalog.toml"
-        rendered[reference] = catalog.read_text(encoding="utf-8")
-    rendered[WORKFLOW] = workflow_text(reference, choices)
+    rendered[WORKFLOW] = workflow_text(choices)
     return rendered

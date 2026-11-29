@@ -9,9 +9,11 @@ import sys
 from pathlib import Path
 
 import yaml
+from marketplace.errors import MarketplaceError
 from tomlkit.exceptions import TOMLKitError
 
 from repo_standards.cli import update
+from repo_standards.errors import RepoStandardsError
 
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 MANIFESTS = ("plugin.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json")
@@ -110,19 +112,18 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--repository-name", help="GitHub repository name")
-    parser.add_argument("--catalog", type=Path)
     parser.add_argument("--select", action="append", default=[])
     args = parser.parse_args()
     try:
         names = check(args.root, args.repository_name or args.root.resolve().name)
-        if not update(args.root.resolve(), args.catalog, args.select, False):
+        if not update(args.root.resolve(), None, args.select, False):
             fix = ["repo-standards", "apply", str(args.root)]
-            if args.catalog:
-                fix.extend(["--catalog", str(args.catalog)])
             for entry in args.select:
                 fix.extend(["--select", entry])
             raise ValueError("Run " + shlex.join(fix))
     except (
+        RepoStandardsError,
+        MarketplaceError,
         OSError,
         ValueError,
         TypeError,

@@ -10,8 +10,11 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory, gettempdir
 
 from filelock import FileLock
+from marketplace.catalog import Catalog
+from marketplace.errors import MarketplaceError
 from tomlkit.exceptions import TOMLKitError
 
+from repo_standards.errors import RepoStandardsError
 from repo_standards.selection import (
     CLAUDE,
     WORKFLOW,
@@ -51,7 +54,7 @@ def project_paths(root: Path) -> list[str]:
 
 def update(
     root: Path,
-    catalog: Path | None,
+    catalog: Catalog | None,
     selected: list[str],
     apply: bool,
     workflow: bool = False,
@@ -79,8 +82,7 @@ def update(
             p.is_symlink() for p in path.parents if p.is_relative_to(root)
         ):
             raise ValueError(f"Expected repository-owned workflow at {path}")
-        reference = catalog.resolve().relative_to(root).as_posix() if catalog else None
-        desired = workflow_text(reference, selected)
+        desired = workflow_text(selected)
         if not path.exists():
             updates[WORKFLOW] = desired
         elif path.read_text(encoding="utf-8") != desired:
@@ -109,12 +111,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("apply", "check"))
     parser.add_argument("root", nargs="?", type=Path, default=Path("."))
-    parser.add_argument("--catalog", type=Path, help="TOML policy catalog")
     parser.add_argument(
         "--select",
         action="append",
         default=[],
-        help="adopt a catalog entry before its files exist",
+        metavar="PLUGIN",
+        help="adopt a plugin by name before its files exist, such as rust or diesel",
     )
     parser.add_argument(
         "--workflow", action="store_true", help="include the standards CI workflow"
@@ -130,14 +132,16 @@ def main() -> int:
                 + ".lock"
             )
             with FileLock(str(lock), timeout=20):
-                update(root, args.catalog, args.select, True, args.workflow)
-        elif not update(root, args.catalog, args.select, False, args.workflow):
+                update(root, None, args.select, True, args.workflow)
+        elif not update(root, None, args.select, False, args.workflow):
             print(
                 "Run " + shlex.join(["repo-standards", "apply", *sys.argv[2:]]),
                 file=sys.stderr,
             )
             return 1
     except (
+        RepoStandardsError,
+        MarketplaceError,
         ValueError,
         TypeError,
         OSError,

@@ -4,8 +4,35 @@ import tomllib
 from pathlib import Path
 
 import pytest
+import yaml
 
-from repo_standards.selection import CLAUDE, CODEX
+from repo_standards.selection import CLAUDE, CODEX, WORKFLOW
+
+LEGACY_CLAUDE = {
+    "extraKnownMarketplaces": {
+        "tjentic-python": {
+            "source": {"source": "github", "repo": "tjentic/python-standards"}
+        },
+        "team": {"source": {"source": "github", "repo": "team/plugins"}},
+    },
+    "enabledPlugins": {"python@tjentic-python": True, "tool@team": True},
+}
+LEGACY_CODEX = """\
+# keep this comment
+[marketplaces.tjentic-python]
+source_type = "git"
+source = "https://github.com/tjentic/python-standards.git"
+
+[marketplaces.team]
+source_type = "git"
+source = "https://example.org/plugins.git"
+
+[plugins."python@tjentic-python"]
+enabled = true
+
+[plugins."tool@team"]
+enabled = true
+"""
 
 
 def command(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -14,41 +41,76 @@ def command(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
         check=False,
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=30,
     )
 
 
-def test_custom_catalog_and_manual_selection(tmp_path: Path) -> None:
-    root = tmp_path / "example"
-    root.mkdir()
-    (root / ".gitignore").write_text("build/\n", encoding="utf-8")
-    (root / "build").mkdir()
-    (root / "build/ignored.orbit").touch()
-    policy = tmp_path / "team.toml"
-    policy.write_text(
-        '[marketplaces.team]\nclaude = {source="git", url="https://example.org/plugins.git"}\n'
-        'codex = {source_type="git", source="https://example.org/plugins.git"}\n'
-        '[standards.space]\nplugin="cosmos@team"\nmatch=["*.orbit"]\n'
-        '[standards.coach]\nplugin="training@team"\n',
-        encoding="utf-8",
-    )
-    for git in (False, True):
-        if git:
-            subprocess.run(["git", "init", "-q", str(root)], check=True)
-        assert command(root, "check", "--catalog", str(policy)).returncode == 0
-        assert not (root / CLAUDE).exists()
-    (root / "sub").mkdir()
-    (root / "sub/pluto.orbit").touch()
-    (root / "example.py").touch()
-    missing = command(root, "check", "--catalog", str(policy))
-    assert missing.returncode == 1 and "repo-standards apply" in missing.stderr
-    assert not (root / CODEX).exists()
-    args = ["--catalog", str(policy), "--select", "coach"]
-    assert command(root, "apply", *args).returncode == 0
-    expected = {"cosmos@team", "training@team"}
-    assert set(json.loads((root / CLAUDE).read_text())["enabledPlugins"]) == expected
-    assert set(tomllib.loads((root / CODEX).read_text())["plugins"]) == expected
-    assert command(root, "check", *args).returncode == 0
+def claude_plugins(root: Path) -> set[str]:
+    return set(json.loads((root / CLAUDE).read_text())["enabledPlugins"])
+
+
+def codex_plugins(root: Path) -> set[str]:
+    return set(tomllib.loads((root / CODEX).read_text())["plugins"])
+
+
+def test_rust_repository_gets_the_rust_plugin(tmp_path: Path) -> None:
+    (tmp_path / "Cargo.toml").touch()
+    assert command(tmp_path, "check").returncode == 1
+    assert command(tmp_path, "apply").returncode == 0
+    assert json.loads((tmp_path / CLAUDE).read_text()) == {
+        "extraKnownMarketplaces": {
+            "tjentic": {"source": {"source": "github", "repo": "tjentic/marketplace"}}
+        },
+        "enabledPlugins": {"rust@tjentic": True},
+    }
+    assert tomllib.loads((tmp_path / CODEX).read_text()) == {
+        "marketplaces": {
+            "tjentic": {
+                "source_type": "git",
+                "source": "https://github.com/tjentic/marketplace.git",
+            }
+        },
+        "plugins": {"rust@tjentic": {"enabled": True}},
+    }
+    assert command(tmp_path, "check").returncode == 0
+
+
+def test_selecting_diesel_also_enables_rust_for_codex(tmp_path: Path) -> None:
+    assert command(tmp_path, "apply", "--select", "diesel").returncode == 0
+    assert codex_plugins(tmp_path) == {"diesel@tjentic", "rust@tjentic"}
+    assert claude_plugins(tmp_path) == {"diesel@tjentic", "rust@tjentic"}
+
+
+def test_apply_replaces_old_per_publisher_entries(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").touch()
+    (tmp_path / CLAUDE).parent.mkdir()
+    (tmp_path / CLAUDE).write_text(json.dumps(LEGACY_CLAUDE), encoding="utf-8")
+    (tmp_path / CODEX).parent.mkdir()
+    (tmp_path / CODEX).write_text(LEGACY_CODEX, encoding="utf-8")
+    stale = command(tmp_path, "check")
+    assert stale.returncode == 1 and "Conflicting" not in stale.stderr
+    applied = command(tmp_path, "apply")
+    assert applied.returncode == 0, applied.stderr
+    assert claude_plugins(tmp_path) == {"python@tjentic", "tool@team"}
+    assert codex_plugins(tmp_path) == {"python@tjentic", "tool@team"}
+    claude = json.loads((tmp_path / CLAUDE).read_text())
+    assert set(claude["extraKnownMarketplaces"]) == {"tjentic", "team"}
+    codex = tomllib.loads((tmp_path / CODEX).read_text())
+    assert set(codex["marketplaces"]) == {"tjentic", "team"}
+    assert "# keep this comment" in (tmp_path / CODEX).read_text()
+    assert command(tmp_path, "check").returncode == 0
+
+
+def test_unknown_plugin_name_fails_clearly(tmp_path: Path) -> None:
+    failed = command(tmp_path, "apply", "--select", "ruts")
+    assert failed.returncode == 1
+    assert "Unknown plugins: ruts" in failed.stderr
+    assert "rust" in failed.stderr
+    assert not (tmp_path / CLAUDE).exists()
+
+
+def test_catalog_option_is_gone(tmp_path: Path) -> None:
+    assert command(tmp_path, "apply", "--catalog", "team.toml").returncode == 2
 
 
 def test_second_stack_preserves_project_settings(tmp_path: Path) -> None:
@@ -69,15 +131,15 @@ def test_second_stack_preserves_project_settings(tmp_path: Path) -> None:
     assert "keep this comment" in codex.read_text()
     assert tomllib.loads(codex.read_text())["plugins"] == {
         "other@team": {"enabled": False},
-        "python@tjentic-python": {"enabled": True},
-        "rust@tjentic-rust": {"enabled": True},
+        "python@tjentic": {"enabled": True},
+        "rust@tjentic": {"enabled": True},
     }
     assert command(tmp_path, "apply").returncode == 0
     assert before == [p.read_bytes() for p in (codex, tmp_path / CLAUDE)]
 
 
 @pytest.mark.parametrize(
-    "existing", ["[broken", '[marketplaces.tjentic-rust]\nsource_type="local"\n']
+    "existing", ["[broken", '[marketplaces.tjentic]\nsource_type="local"\n']
 )
 def test_both_configs_validated_before_write(tmp_path: Path, existing: str) -> None:
     codex = tmp_path / CODEX
@@ -90,75 +152,54 @@ def test_both_configs_validated_before_write(tmp_path: Path, existing: str) -> N
     assert not (tmp_path / CLAUDE).exists()
 
 
-def test_workflow_carries_custom_policy_into_ci(tmp_path: Path) -> None:
-    import yaml
-
-    from repo_standards import starter_files
-    from repo_standards.selection import WORKFLOW
-
-    catalog = tmp_path / "team.toml"
-    catalog.write_text(
-        '[marketplaces.team]\nclaude={source="github",repo="other/catalog"}\n'
-        'codex={source_type="git",source="https://example.org/plugins.git"}\n'
-        '[standards.docs]\nplugin="manuals@team"\n',
-        encoding="utf-8",
-    )
-    scaffold = starter_files(["source.file"], catalog=catalog, selected=["docs"])
-    assert scaffold[".github/standards-catalog.toml"] == catalog.read_text()
-    caller = yaml.safe_load(scaffold[WORKFLOW])["jobs"]["standards"]["with"]
-    assert caller == {"catalog": ".github/standards-catalog.toml", "select": "docs"}
-    args = ["--catalog", str(catalog), "--select", "docs", "--workflow"]
+def test_workflow_carries_the_selection_into_ci(tmp_path: Path) -> None:
+    args = ["--select", "learning", "--workflow"]
     assert command(tmp_path, "apply", *args).returncode == 0
     job = yaml.safe_load((tmp_path / WORKFLOW).read_text())["jobs"]["standards"]
-    assert job["with"] == {"catalog": "team.toml", "select": "docs"}
+    assert job["with"] == {"select": "learning"}
     assert command(tmp_path, "check", *args).returncode == 0
     (tmp_path / WORKFLOW).write_text("custom workflow\n", encoding="utf-8")
     assert command(tmp_path, "apply", *args).returncode != 0
     assert (tmp_path / WORKFLOW).read_text() == "custom workflow\n"
 
 
-def test_bundled_frameworks_need_explicit_selection(tmp_path: Path) -> None:
+def test_workflow_without_a_selection_passes_no_inputs(tmp_path: Path) -> None:
+    assert (
+        command(tmp_path, "apply", "--select", "learning", "--workflow").returncode == 0
+    )
+    (tmp_path / "Cargo.toml").touch()
+    (tmp_path / WORKFLOW).unlink()
+    assert command(tmp_path, "apply", "--workflow").returncode == 0
+    job = yaml.safe_load((tmp_path / WORKFLOW).read_text())["jobs"]["standards"]
+    assert "with" not in job
+
+
+def test_frameworks_need_explicit_selection(tmp_path: Path) -> None:
     (tmp_path / "Cargo.toml").write_text(
-        '[dependencies]\ndiesel = "2"\nsea-orm = "1"\nsqlx = "0.8"\n', encoding="utf-8"
+        '[dependencies]\ndiesel = "2"\n', encoding="utf-8"
     )
     (tmp_path / "src").mkdir()
-    (tmp_path / "src/main.rs").write_text("use sea_orm::Database;\n", encoding="utf-8")
+    (tmp_path / "src/main.rs").write_text("use diesel::prelude::*;\n", encoding="utf-8")
     assert command(tmp_path, "apply").returncode == 0
-    detected = json.loads((tmp_path / CLAUDE).read_text())["enabledPlugins"]
-    assert set(detected) == {"rust@tjentic-rust"}
-    args = ["--select", "diesel", "--select", "seaorm", "--select", "sqlx"]
+    assert claude_plugins(tmp_path) == {"rust@tjentic"}
+    args = ["--select", "diesel"]
     assert command(tmp_path, "check", *args).returncode == 1
     assert command(tmp_path, "apply", *args).returncode == 0
-    codex = tomllib.loads((tmp_path / CODEX).read_text())
-    assert set(codex["plugins"]) == {
-        "rust@tjentic-rust",
-        "diesel@tjentic-rust",
-        "seaorm@tjentic-rust",
-        "sqlx@tjentic-rust",
-    }
-    assert set(codex["marketplaces"]) == {"tjentic-rust"}
+    assert codex_plugins(tmp_path) == {"rust@tjentic", "diesel@tjentic"}
     assert command(tmp_path, "check", *args).returncode == 0
 
 
-@pytest.mark.parametrize("entry", ["learning", "documentation"])
-def test_entry_needs_explicit_selection(tmp_path: Path, entry: str) -> None:
+@pytest.mark.parametrize("plugin", ["learning", "documentation"])
+def test_plugin_needs_explicit_selection(tmp_path: Path, plugin: str) -> None:
     (tmp_path / "pyproject.toml").write_text(
         "[project]\nname = 'x'\n", encoding="utf-8"
     )
     (tmp_path / "README.md").write_text("# x\n", encoding="utf-8")
     assert command(tmp_path, "apply").returncode == 0
-    detected = json.loads((tmp_path / CLAUDE).read_text())["enabledPlugins"]
-    assert set(detected) == {"python@tjentic-python"}
-    args = ["--select", entry]
-    plugin = f"{entry}@tjentic-{entry}"
+    assert claude_plugins(tmp_path) == {"python@tjentic"}
+    args = ["--select", plugin]
     assert command(tmp_path, "check", *args).returncode == 1
     assert command(tmp_path, "apply", *args).returncode == 0
-    claude = json.loads((tmp_path / CLAUDE).read_text())
-    assert claude["enabledPlugins"][plugin] is True
-    assert claude["extraKnownMarketplaces"][f"tjentic-{entry}"]["source"] == {
-        "source": "github",
-        "repo": f"tjentic/{entry}-standards",
-    }
-    codex = tomllib.loads((tmp_path / CODEX).read_text())
-    assert codex["plugins"][plugin]["enabled"] is True
+    assert claude_plugins(tmp_path) == {"python@tjentic", f"{plugin}@tjentic"}
+    assert codex_plugins(tmp_path) == {"python@tjentic", f"{plugin}@tjentic"}
     assert command(tmp_path, "check", *args).returncode == 0

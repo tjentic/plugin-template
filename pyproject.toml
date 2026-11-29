@@ -1,8 +1,13 @@
 [project]
 name = "tjentic-plugin-template"
 version = "0.0.0.dev0"
-requires-python = ">=3.12"
-dependencies = ["pyyaml>=6.0.3,<7", "tomlkit>=0.13,<1", "filelock>=3,<4"]
+requires-python = ">=3.14"
+dependencies = [
+    "pyyaml>=6.0.3,<7",
+    "tomlkit>=0.13,<1",
+    "filelock>=3,<4",
+    "marketplace",
+]
 
 [project.scripts]
 repo-standards = "repo_standards.cli:main"
@@ -21,3 +26,6 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-name = "repo_standards"
+
+[tool.uv.sources]
+marketplace = { git = "https://github.com/tjentic/marketplace.git", rev = "822d3365cd3fdc75735844fdecfc4f843ed9f5ee" }

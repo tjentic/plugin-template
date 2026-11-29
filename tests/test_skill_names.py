@@ -78,7 +78,7 @@ def test_python_hook_requires_project_plugins(
     hooks = tmp_path / "hooks"
     hooks.mkdir()
     (hooks / "startup.py").touch()
-    plugin = "python@tjentic-python"
+    plugin = "python@tjentic"
     if claude_enabled is not None:
         (tmp_path / ".claude").mkdir()
         (tmp_path / ".claude/settings.json").write_text(
@@ -86,10 +86,10 @@ def test_python_hook_requires_project_plugins(
                 {
                     "enabledPlugins": {plugin: claude_enabled},
                     "extraKnownMarketplaces": {
-                        "tjentic-python": {
+                        "tjentic": {
                             "source": {
                                 "source": "github",
-                                "repo": "tjentic/python-standards",
+                                "repo": "tjentic/marketplace",
                             }
                         }
                     },
@@ -100,8 +100,8 @@ def test_python_hook_requires_project_plugins(
     if codex_enabled is not None:
         (tmp_path / ".codex").mkdir()
         (tmp_path / ".codex/config.toml").write_text(
-            '[marketplaces.tjentic-python]\nsource_type = "git"\n'
-            'source = "https://github.com/tjentic/python-standards.git"\n'
+            '[marketplaces.tjentic]\nsource_type = "git"\n'
+            'source = "https://github.com/tjentic/marketplace.git"\n'
             f'[plugins."{plugin}"]\nenabled = {str(codex_enabled).lower()}\n',
             encoding="utf-8",
         )
