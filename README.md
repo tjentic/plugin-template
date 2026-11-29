@@ -41,7 +41,7 @@ settings. A conflicting marketplace source is reported for review. Each host
 retains its usual installation and trust steps.
 
 The default catalog maps Python and Rust to their publishers and offers the
-SeaORM and SQLx plugins by explicit selection. An entry without patterns is
+SeaORM and SQLx plugins, and the learning plugin, by explicit selection. An entry without patterns is
 never detected from files. Pass
 `--catalog /path/to/team.toml` to use another team's policy. Each standard
 names a fully qualified plugin and optional case-sensitive path patterns
