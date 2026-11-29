@@ -8,7 +8,7 @@ description: Check a TJentic plugin repository's published skill names, manifest
 Run the checks from this template's locked uv project against the target
 checkout. Resolve the template root two directories above this skill. Pass the
 GitHub repository name when the checkout directory has another name, and the
-same `--catalog` and `--select` values as the plugin's CI.
+same `--select` values as the plugin's CI.
 
 ```sh
 uv run --isolated --locked --project "$template_root" python \

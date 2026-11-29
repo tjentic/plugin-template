@@ -4,9 +4,6 @@ on:
   merge_group:
   workflow_call:
     inputs:
-      catalog:
-        type: string
-        required: false
       select:
         type: string
         required: false
@@ -23,5 +20,4 @@ jobs:
       - uses: tjentic/plugin-template@736e09da8d41f7a918aa3df7bd2745f3ddcb1986
         with:
           check-skills: 'false'
-          catalog: ${{ inputs.catalog }}
           select: ${{ inputs.select }}

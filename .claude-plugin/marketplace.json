@@ -1,7 +1,0 @@
-{
-  "name": "tjentic-template",
-  "owner": { "name": "TJentic" },
-  "plugins": [
-    { "name": "template", "source": "./" }
-  ]
-}

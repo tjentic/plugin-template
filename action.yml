@@ -1,11 +1,8 @@
 name: Check repository standards
-description: Check project plugin selections against a catalog and optionally check published skill names.
+description: Check project plugin selections against the tjentic marketplace's plugin list and optionally check published skill names.
 inputs:
-  catalog:
-    description: Path to a TOML catalog in the checked-out repository. Defaults to the bundled catalog.
-    required: false
   select:
-    description: Explicit catalog entries, one per line, in addition to file detection.
+    description: Plugin names such as rust or diesel, one per line, in addition to file detection.
     required: false
   check-skills:
     description: Also validate plugin skill names.
@@ -18,13 +15,11 @@ runs:
         enable-cache: false
     - shell: bash
       env:
-        CATALOG: ${{ inputs.catalog }}
         SELECT: ${{ inputs.select }}
         CHECK_SKILLS: ${{ inputs.check-skills }}
       working-directory: ${{ github.workspace }}
       run: |
         args=()
-        if [[ -n "$CATALOG" ]]; then args+=(--catalog "$CATALOG"); fi
         while IFS= read -r choice; do
           if [[ -n "$choice" ]]; then args+=(--select "$choice"); fi
         done <<< "$SELECT"

@@ -24,56 +24,72 @@ revisions (`template:update-plugin`).
 ## Set up a repository
 
 Invoke `template:new-repo` to select contributor standards for a new or existing
-repository. The CLI uses the same catalog for setup and CI. Run these commands
-from this template checkout or install the command with `uv tool install .`.
+repository. The CLI reads the plugin list from the
+[tjentic marketplace](https://github.com/tjentic/marketplace), so setup and CI
+share one list. Run these commands from this template checkout or install the
+command with `uv tool install .`.
 
 ```sh
 uv run --locked repo-standards apply /path/to/project --workflow
 uv run --locked repo-standards check /path/to/project --workflow
 ```
 
-Pass `--select ENTRY` to either command for a planned stack in an empty repo
-or an opt-in standard. Repeat the option for multiple entries. With `--workflow`, setup writes a pinned CI caller and carries these choices into future checks. A custom CI catalog must be checked into that project.
-File detection
-includes tracked and unignored working files at any depth. Applying adds the
-required project selections for Claude Code and Codex and preserves unrelated
-settings. A conflicting marketplace source is reported for review. Each host
-retains its usual installation and trust steps.
+Pass `--select PLUGIN` to either command for a planned stack in an empty repo
+or an opt-in plugin, such as `--select diesel`. Repeat the option for multiple
+plugins. Names are plain plugin names from the marketplace's list. With
+`--workflow`, setup writes a pinned CI caller and carries these choices into
+future checks. File detection includes tracked and unignored working files at
+any depth.
 
-The default catalog maps Python and Rust to their publishers and offers the
-Diesel, SeaORM and SQLx plugins, and the documentation and learning plugins, by
-explicit selection. An entry without patterns is
-never detected from files. Pass
-`--catalog /path/to/team.toml` to use another team's policy. Each standard
-names a fully qualified plugin and optional case-sensitive path patterns
-(`PurePosixPath.match` semantics). Each marketplace supplies its native Claude
-source and Codex source table. Multiple standards can share a marketplace.
-The catalog is data and carries no commands to execute.
-[Default catalog](src/repo_standards/catalog.toml) · [Repository skill](skills/new-repo/SKILL.md)
+Applying writes the same selection for each host and preserves unrelated
+settings:
+
+| Host | File | Entries |
+| --- | --- | --- |
+| Claude Code | `.claude/settings.json` | `extraKnownMarketplaces.tjentic` and `enabledPlugins."<name>@tjentic"` |
+| Codex | `.codex/config.toml` | `[marketplaces.tjentic]` and `[plugins."<name>@tjentic"]` |
+
+A selected plugin's dependencies are enabled too, because Codex doesn't install
+them: `--select diesel` also enables `rust`. A project never pins a version. It
+uses the commit the marketplace pins. Applying also removes the old
+per-publisher marketplaces and their plugins (`python@tjentic-python` and the
+like), which the central marketplace replaces. A different source under the
+name `tjentic` is reported for review. Each host retains its usual installation
+and trust steps.
+
+A plugin is selected from files when its `match` patterns in the marketplace's
+`plugins.toml` fit one of the project's files, and otherwise by `--select`. The
+list is data and carries no commands to execute.
+[Plugin list](https://github.com/tjentic/marketplace/blob/main/plugins.toml) · [Repository skill](skills/new-repo/SKILL.md)
 
 ## Install the authoring skills
 
-Register this repository as a marketplace and install its plugin in the host
-you use. Start a fresh session in your project, then select `template:new-skill`.
+Add the tjentic marketplace and install this plugin in the host you use. Start a
+fresh session in your project, then select `template:new-skill`.
 
 **Claude Code**
 
 ```sh
-claude plugin marketplace add tjentic/plugin-template
-claude plugin install template@tjentic-template --scope local
+claude plugin marketplace add tjentic/marketplace
+claude plugin install template@tjentic --scope local
 ```
 
 **Codex**
 
 ```sh
-codex plugin marketplace add https://github.com/tjentic/plugin-template.git
-codex plugin add template@tjentic-template
+codex plugin marketplace add tjentic/marketplace
+codex plugin add template@tjentic
 ```
 
 The Codex install enables the plugin for your user. To scope it to one trusted
 project, set `enabled = false` in the user config under
-`[plugins."template@tjentic-template"]` and enable the same entry in the
+`[plugins."template@tjentic"]` and enable the same entry in the
 project's `.codex/config.toml`.
+
+To publish a new plugin, add it to the marketplace's
+[`plugins.toml`](https://github.com/tjentic/marketplace/blob/main/plugins.toml),
+not to a publisher's own marketplace. This repository publishes no marketplace
+files.
 
 ## Check a plugin
 
@@ -93,6 +109,6 @@ when a rule lives outside the skill that applies it: a file under
 `skills/`. Write each convention in full in its own skill.
 [Consumer workflow](skills/new-skill/assets/check-plugin.yml)
 
-The action also checks catalog-selected standards. Use the action input
-`check-skills: false` in ordinary repositories and `catalog` to supply a
-custom catalog path in the checkout.
+The action also checks the selected standards. Use the action input
+`check-skills: false` in ordinary repositories, and `select` to name plugins
+(one per line) that file detection cannot find.

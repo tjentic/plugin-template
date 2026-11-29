@@ -13,10 +13,12 @@ once before creating files. For example, a repository README review in
 Put a new standard in the existing publisher repository that owns its language
 or subject. A framework's conventions, such as SeaORM, SQLx or Tauri, form a
 plugin inside its language's standards repository, for example `seaorm` in
-`rust-standards`. List that plugin in the repository's marketplace with a
-relative source such as `./plugins/seaorm`. Never create a repository for it.
-Add a [catalog](../../src/repo_standards/catalog.toml) entry so projects can
-select it, with no `match` when file names cannot identify it.
+`rust-standards`. Never create a repository for it. Add it to the list in
+[tjentic/marketplace](https://github.com/tjentic/marketplace/blob/main/plugins.toml)
+with its repository, its `path` such as `plugins/seaorm`, its `dependencies`,
+and `match` patterns only when file names can identify it. That one list is how
+projects select the plugin and how both hosts install it. Don't add a
+marketplace file to the publisher.
 
 Use the domain as the plugin manifest's `name` and the task as the skill's
 `name`. Strip the repository suffix `-standards` from a standards plugin's
