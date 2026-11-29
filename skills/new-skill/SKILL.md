@@ -10,6 +10,14 @@ skill that already owns that task. For a new skill, write its full invocation
 once before creating files. For example, a repository README review in
 `documentation-standards` belongs at `documentation:repository-readme`.
 
+Put a new standard in the existing publisher repository that owns its language
+or subject. A framework's conventions, such as SeaORM, SQLx or Tauri, form a
+plugin inside its language's standards repository, for example `seaorm` in
+`rust-standards`. List that plugin in the repository's marketplace with a
+relative source such as `./plugins/seaorm`. Never create a repository for it.
+Add a [catalog](../../src/repo_standards/catalog.toml) entry so projects can
+select it, with no `match` when file names cannot identify it.
+
 Use the domain as the plugin manifest's `name` and the task as the skill's
 `name`. Strip the repository suffix `-standards` from a standards plugin's
 namespace. Keep the namespace consistent across host manifests and marketplace

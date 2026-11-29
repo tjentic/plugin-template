@@ -13,3 +13,10 @@ match = ["pyproject.toml", "*.py", "*.pyi"]
 [standards.rust]
 plugin = "rust@tjentic-rust"
 match = ["Cargo.toml", "*.rs"]
+
+# File names cannot identify these frameworks. Select them explicitly.
+[standards.seaorm]
+plugin = "seaorm@tjentic-rust"
+
+[standards.sqlx]
+plugin = "sqlx@tjentic-rust"

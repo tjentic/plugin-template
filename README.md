@@ -10,6 +10,17 @@ A repository named `documentation-standards` publishes the plugin
 The plugin manifest owns the namespace. The skill directory and the `name` in
 its `SKILL.md` both use the task name.
 
+A new standard goes into the existing publisher repository that owns its
+language or subject. A framework's conventions, such as SeaORM, SQLx or Tauri,
+are a plugin inside its language's standards repository, listed in that
+repository's marketplace with a relative source. Never create a repository for
+it.
+
+The plugin also has skills to add a hook (`template:new-hook`), check a plugin
+(`template:check-plugin`) and move a plugin to newer template and tooling
+revisions (`template:update-plugin`).
+[Add a hook](skills/new-hook/SKILL.md) · [Check a plugin](skills/check-plugin/SKILL.md) · [Update a plugin](skills/update-plugin/SKILL.md)
+
 ## Set up a repository
 
 Invoke `template:new-repo` to select contributor standards for a new or existing
@@ -29,7 +40,9 @@ required project selections for Claude Code and Codex and preserves unrelated
 settings. A conflicting marketplace source is reported for review. Each host
 retains its usual installation and trust steps.
 
-The default catalog maps Python and Rust to their publishers. Pass
+The default catalog maps Python and Rust to their publishers and offers the
+SeaORM and SQLx plugins by explicit selection. An entry without patterns is
+never detected from files. Pass
 `--catalog /path/to/team.toml` to use another team's policy. Each standard
 names a fully qualified plugin and optional case-sensitive path patterns
 (`PurePosixPath.match` semantics). Each marketplace supplies its native Claude
