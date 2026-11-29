@@ -49,7 +49,7 @@ def pointers(root: Path, skill: Path) -> list[str]:
         if (
             resolved.is_relative_to(root.resolve())
             and not resolved.is_relative_to((root / "skills").resolve())
-            and (resolved.suffix == ".md" or resolved.is_dir())
+            and (resolved.suffix == ".md" or any(resolved.glob("*.md")))
         ):
             found.append(target)
     return found

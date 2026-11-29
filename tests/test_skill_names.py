@@ -131,7 +131,8 @@ def test_python_hook_requires_project_plugins(
             False,
         ),
         ('Read [the rule](<../../docs/rule.md#use> "rule").', False, False),
-        ("Use the [conventions](../../standards/convention/).", False, False),
+        ("Use the [conventions](../../docs/).", False, False),
+        ("Change the [templates](../../src/templates/).", False, True),
         (
             "Read [a reference](references/detail.md) and [docs](https://x.org/a.md).",
             False,
@@ -156,6 +157,8 @@ def test_rules_live_in_their_skill(
     (tmp_path / "skills/diagram/references/detail.md").touch()
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs/rule.md").touch()
+    (tmp_path / "src/templates").mkdir(parents=True)
+    (tmp_path / "src/templates/AGENTS.md.in").touch()
     (tmp_path / "standards/convention").mkdir(parents=True)
     if convention:
         (tmp_path / "standards/convention/diagram.md").write_text("# Diagram\n")
