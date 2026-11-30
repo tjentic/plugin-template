@@ -10,10 +10,11 @@ skill that already owns that task. For a new skill, write its full invocation
 once before creating files. For example, a repository README review in
 `documentation-standards` belongs at `documentation:repository-readme`.
 
-Put a new standard in the existing publisher repository that owns its language
-or subject. A framework's conventions, such as SeaORM, SQLx or Tauri, form a
-plugin inside its language's standards repository, for example `seaorm` in
-`rust-standards`. Never create a repository for it. Add it to the list in
+First use [template:placement](../placement/SKILL.md) to decide whether it is a
+standard at all and which publisher owns it. Put a new standard in the existing
+publisher repository that owns its language or subject. A framework's
+conventions, such as SeaORM, SQLx or Tauri, form a plugin inside its language's
+standards repository, for example `seaorm` in `rust-standards`. Never create a repository for it. Add it to the list in
 [tjentic/marketplace](https://github.com/tjentic/marketplace/blob/main/plugins.toml)
 with its repository, its `path` such as `plugins/seaorm`, its `dependencies`,
 and `match` patterns only when file names can identify it. That one list is how

@@ -10,6 +10,9 @@ A repository named `documentation-standards` publishes the plugin
 The plugin manifest owns the namespace. The skill directory and the `name` in
 its `SKILL.md` both use the task name.
 
+Decide whether something is a standard at all, and which publisher owns it, with
+`template:placement`. [Placement rule](skills/placement/SKILL.md)
+
 A new standard goes into the existing publisher repository that owns its
 language or subject. A framework's conventions, such as SeaORM, SQLx or Tauri,
 are a plugin inside its language's standards repository, listed in that
