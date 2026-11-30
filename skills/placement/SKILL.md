@@ -21,9 +21,11 @@ Owns where a new standard, skill or rule is published.
 - A standard then goes into the existing publisher repository that owns its language or subject: language
   rules into that language's standards repository, conventions for how agents work, such as naming and
   instruction files, into agent-standards, review procedure into dev-standards, documentation rules into
-  documentation-standards, and how standards themselves are made into plugin-template. How the agent's own
-  run behaves is not a standard's subject; it is TJentic's, by the rule above. Source: Tommy, 2026-11-29
-  and 2026-11-30.
+  documentation-standards, and how standards themselves are made into plugin-template. Generic skills for
+  working at any employer, such as drafting a message to a person or writing a design on Confluence, go into
+  work; only what is specific to the employer Tommy works at now goes into the private company publisher.
+  How the agent's own run behaves is not a standard's subject; it is TJentic's, by the rule above. Source:
+  Tommy, 2026-11-29 and 2026-11-30.
 - A language's standards stay in that language's repository: a framework's conventions, such as SeaORM or
   Tauri, are a plugin inside it, never a repository of their own. A genuinely new subject, such as a language
   no publisher covers, gets a new repository. Why: each publisher keeps one release history, CI and packaging,
