@@ -3,7 +3,7 @@
 Create a skill for a TJentic plugin with `template:new-skill`. In Claude Code,
 invoke `/template:new-skill`. In Codex, select `template:new-skill` from the
 skill picker. Give it the target repository and the task the skill should cover.
-[Create a skill](skills/new-skill/SKILL.md)
+[Create a skill](plugins/template/skills/tasks/new-skill/SKILL.md)
 
 A repository named `documentation-standards` publishes the plugin
 `documentation`. Its README skill is `documentation:repository-readme`.
@@ -11,23 +11,57 @@ The plugin manifest owns the namespace. The skill directory and the `name` in
 its `SKILL.md` both use the task name.
 
 Decide whether something is a standard at all, and which publisher owns it, with
-`template:placement`. [Placement rule](skills/placement/SKILL.md)
+`template:placement`. [Placement rule](plugins/template/skills/conventions/placement/SKILL.md)
 
 A new standard goes into the existing publisher repository that owns its
 language or subject. A framework's conventions, such as SeaORM, SQLx or Tauri,
-are a plugin inside its language's standards repository, listed in that
-repository's marketplace with a relative source. Never create a repository for
-it.
+are a plugin inside its language's standards repository, listed in the
+[tjentic marketplace](https://github.com/tjentic/marketplace/blob/main/plugins.toml)
+with its `path`. Never create a repository for it.
 
-The plugin also has skills to add a hook (`template:new-hook`), check a plugin
-(`template:check-plugin`) and move a plugin to newer template and tooling
-revisions (`template:update-plugin`).
-[Add a hook](skills/new-hook/SKILL.md) · [Check a plugin](skills/check-plugin/SKILL.md) · [Update a plugin](skills/update-plugin/SKILL.md)
+## How a publisher is laid out
+
+Every publisher repository has this one structure, and the check below enforces
+it. Every plugin lives at `plugins/<plugin>/`, including a repository's main or
+only plugin, so a skill's path has the same shape everywhere.
+
+```text
+<publisher>/
+  AGENTS.md, CLAUDE.md, README.md
+  plugins/
+    <plugin>/
+      .claude-plugin/plugin.json      lists skills/conventions and skills/tasks
+      .codex-plugin/plugin.json       the same
+      skills/
+        conventions/<name>/SKILL.md   a rule set for one subject, written in full
+        tasks/<name>/SKILL.md         a procedure that needs judgement
+  src/<package>/                      the publisher's deterministic tools: checkers, generators
+  tests/
+  .github/workflows/
+```
+
+- The main plugin is named for the repository without `-standards`:
+  `rust-standards` holds `plugins/rust/`. A framework, such as `diesel`, is
+  another folder under `plugins/`.
+- A skill is a convention (a rule work follows, which opens with `Owns …`) or a
+  task (a procedure that needs judgement). Nothing else is a skill.
+  Deterministic steps are code, in `src/<package>/` or a script beside a task,
+  and anything that changes how the agent runs belongs in TJentic.
+- Skill names are flat: a family member is `errors-carriers`, not
+  `errors/carriers`.
+- Frontmatter holds only `name` and `description`. The `name` equals the skill's
+  folder.
+- Both manifests list the folders the plugin uses:
+  `"skills": ["./skills/conventions/", "./skills/tasks/"]`. Claude Code adds
+  listed folders to `skills/` and finds nothing nested otherwise, while Codex
+  reads only the listed folders, so a missing entry is silently skipped.
+- Every language has a `naming` convention, beside code-style, project-layout,
+  domain-design, error-handling, testing, toolchain and dependency-selection.
 
 ## Set up a repository
 
-Invoke `template:new-repo` to select contributor standards for a new or existing
-repository. The CLI reads the plugin list from the
+Select contributor standards for a new or existing repository with the
+`repo-standards` command. It reads the plugin list from the
 [tjentic marketplace](https://github.com/tjentic/marketplace), so setup and CI
 share one list. Run these commands from this template checkout or install the
 command with `uv tool install .`.
@@ -63,7 +97,7 @@ and trust steps.
 A plugin is selected from files when its `match` patterns in the marketplace's
 `plugins.toml` fit one of the project's files, and otherwise by `--select`. The
 list is data and carries no commands to execute.
-[Plugin list](https://github.com/tjentic/marketplace/blob/main/plugins.toml) · [Repository skill](skills/new-repo/SKILL.md)
+[Plugin list](https://github.com/tjentic/marketplace/blob/main/plugins.toml)
 
 ## Install the authoring skills
 
@@ -100,17 +134,32 @@ Run the checker from this checkout against a plugin directory. Pass the
 repository name explicitly when the checkout directory has a different name.
 
 ```sh
-uv run --locked python skills/new-skill/scripts/check_skills.py /path/to/documentation-standards
+uv run --locked python plugins/template/skills/tasks/new-skill/scripts/check_skills.py /path/to/documentation-standards
 ```
 
-For CI, check out the consumer and run the `tjentic/plugin-template` action
-pinned to a reviewed commit. It checks all packaged skill names against the
-actual GitHub repository name. The action fails for a missing skill entry point,
-a mismatched manifest, or a skill name that repeats the namespace. It also fails
-when a rule lives outside the skill that applies it: a file under
-`standards/convention/`, or a skill linking to Markdown in the plugin outside
-`skills/`. Write each convention in full in its own skill.
-[Consumer workflow](skills/new-skill/assets/check-plugin.yml)
+A plugin pins this repository by commit in `.github/workflows/`. For CI, check
+out the consumer and run the `tjentic/plugin-template` action pinned to a
+reviewed commit. It checks every `plugins/<plugin>/`. The action fails for:
+
+- a plugin manifest or a `skills/` folder at the repository root, or no plugin at
+  `plugins/<name>/` for the repository's own name;
+- a `SKILL.md` outside `skills/conventions/<name>/` and `skills/tasks/<name>/`
+  of a plugin, including `skills/<name>/` and anything deeper;
+- a manifest that doesn't list each of those folders the plugin uses, in either
+  client's manifest, or whose name differs from the plugin's folder;
+- frontmatter with a field other than `name` and `description`, or a `name`
+  that differs from its folder, repeats the namespace or appears twice in a
+  plugin;
+- a rule that lives outside the skill that applies it: a file under
+  `standards/convention/`, or a skill linking to Markdown in the repository
+  outside its plugin's `skills/`. Write each convention in full in its own
+  skill.
+
+It warns, without failing, when a language repository lacks a convention for
+code-style, naming, project-layout, domain-design, error-handling, testing,
+toolchain or dependency-selection. A repository counts as a language when the
+marketplace selects its main plugin from file names.
+[Consumer workflow](plugins/template/skills/tasks/new-skill/assets/check-plugin.yml)
 
 The action also checks the selected standards. Use the action input
 `check-skills: false` in ordinary repositories, and `select` to name plugins

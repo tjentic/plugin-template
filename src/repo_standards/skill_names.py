@@ -1,24 +1,45 @@
 """Check the published identities of skills in a TJentic plugin."""
 
 import argparse
-import json
 import re
 import shlex
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
+from marketplace.catalog import Catalog
 from marketplace.errors import MarketplaceError
 from tomlkit.exceptions import TOMLKitError
 
 from repo_standards.cli import update
 from repo_standards.errors import RepoStandardsError
+from repo_standards.plugin_layout import (
+    Skill,
+    find_skills,
+    manifest_problems,
+    missing_core_conventions,
+    plugin_roots,
+    root_problems,
+)
+from repo_standards.plugins import published_catalog
 
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-MANIFESTS = ("plugin.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json")
 FENCE = re.compile(r"^(`{3,}|~{3,}).*?^\1[ \t]*$", re.MULTILINE | re.DOTALL)
 LINK = re.compile(r"\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
+
+
+class PluginCheckError(RepoStandardsError):
+    """A plugin breaks the layout or skill rules; the message lists each one."""
+
+
+@dataclass(frozen=True, slots=True)
+class Report:
+    """What a passing check found: each published skill, and what to improve."""
+
+    identities: list[str]
+    warnings: list[str]
 
 
 def frontmatter(path: Path) -> dict[str, object]:
@@ -35,11 +56,11 @@ def frontmatter(path: Path) -> dict[str, object]:
     return fields
 
 
-def pointers(root: Path, skill: Path) -> list[str]:
-    """List links from a skill to Markdown in its plugin that lives outside skills/.
+def pointers(root: Path, plugin: Path, skill: Path) -> list[str]:
+    """List links from a skill to Markdown in its repository outside the plugin's skills/.
 
     A host loads only the skill's body and reads a linked file only if the model
-    chooses to, so a rule kept elsewhere in the plugin can be skipped.
+    chooses to, so a rule kept elsewhere in the repository can be skipped.
     """
     text = FENCE.sub("", skill.read_text(encoding="utf-8"))
     found = []
@@ -50,62 +71,110 @@ def pointers(root: Path, skill: Path) -> list[str]:
         resolved = (skill.parent / path).resolve()
         if (
             resolved.is_relative_to(root.resolve())
-            and not resolved.is_relative_to((root / "skills").resolve())
+            and not resolved.is_relative_to((plugin / "skills").resolve())
             and (resolved.suffix == ".md" or any(resolved.glob("*.md")))
         ):
             found.append(target)
     return found
 
 
-def check(root: Path, repository: str) -> list[str]:
+def is_language_repository(catalog: Catalog, repository: str) -> bool:
+    """A language's root plugin is the one the marketplace selects from file names."""
+    return any(
+        plugin.repository == repository and not plugin.path and plugin.match
+        for plugin in catalog.plugins.values()
+    )
+
+
+def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> list[str]:
+    path = skill.path
+    try:
+        fields = frontmatter(path)
+    except ValueError as error:
+        return [str(error)]
+    problems: list[str] = []
+    if extra := sorted(set(fields) - {"name", "description"}):
+        problems.append(
+            f"{path}: frontmatter holds only name and description, not "
+            + ", ".join(extra)
+        )
+    if (
+        fields.get("name") != skill.name
+        or not SLUG.fullmatch(skill.name)
+        or len(skill.name) > 64
+    ):
+        problems.append(f"{path}: use a valid skill name matching its directory")
+    if f"-{namespace}-" in f"-{skill.name}-":
+        problems.append(f"{namespace}:{skill.name} repeats the plugin namespace")
+    description = fields.get("description")
+    if not isinstance(description, str) or not description.strip():
+        problems.append(f"{path}: describe when to use the skill")
+    if linked := pointers(root, plugin, path):
+        problems.append(
+            f"{path}: put the rule in this skill instead of linking to "
+            + ", ".join(linked)
+        )
+    return problems
+
+
+def plugin_problems(root: Path, plugin: Path) -> tuple[list[Skill], list[str]]:
+    """Every skill a plugin publishes and every rule it breaks."""
+    skills, problems = find_skills(plugin)
+    if not skills:
+        problems.append(
+            f"{plugin}: expected at least one skills/conventions/<name>/SKILL.md "
+            "or skills/tasks/<name>/SKILL.md"
+        )
+    namespace = plugin.name
+    problems.extend(
+        manifest_problems(plugin, namespace, sorted({s.kind for s in skills}))
+    )
+    for skill in skills:
+        problems.extend(skill_problems(root, plugin, namespace, skill))
+    for name in sorted({s.name for s in skills}):
+        if len(same := [s.path for s in skills if s.name == name]) > 1:
+            problems.append(
+                f"{namespace}:{name} is defined in {len(same)} places: "
+                + ", ".join(str(path) for path in same)
+            )
+    return skills, problems
+
+
+def check(root: Path, repository: str, catalog: Catalog) -> Report:
+    """Check every plugin under `plugins/`, and that the repository has no other."""
     namespace = repository.removesuffix("-standards")
     if repository == "plugin-template":
         namespace = "template"
-    names = []
-    for manifest in MANIFESTS:
-        path = root / manifest
-        if path.exists():
-            data = json.loads(path.read_text(encoding="utf-8"))
-            if not isinstance(data, dict):
-                raise ValueError(f"{path}: expected a plugin manifest")
-            if "name" in data:
-                names.append(data["name"])
-    if not names or any(name != namespace for name in names):
-        raise ValueError(f"Expected plugin namespace {namespace!r}, found {names!r}")
-
-    directory = root / "skills"
-    skills = (
-        sorted(folder / "SKILL.md" for folder in directory.iterdir() if folder.is_dir())
-        if directory.is_dir()
-        else []
-    )
-    if not skills:
-        raise ValueError("Expected at least one skills/<task>/SKILL.md")
+    identities: list[str] = []
+    warnings: list[str] = []
+    problems = root_problems(root)
     conventions = root / "standards" / "convention"
     if conventions.is_dir() and any(conventions.iterdir()):
-        raise ValueError(
+        problems.append(
             f"{conventions}: move each convention into the SKILL.md that applies it"
         )
-    identities = []
-    for path in skills:
-        fields = frontmatter(path)
-        name = path.parent.name
-        if fields.get("name") != name or not SLUG.fullmatch(name) or len(name) > 64:
-            raise ValueError(f"{path}: use a valid skill name matching its directory")
-        if f"-{namespace}-" in f"-{name}-":
-            raise ValueError(f"{namespace}:{name} repeats the plugin namespace")
+    plugins = plugin_roots(root)
+    if root / "plugins" / namespace not in plugins:
+        problems.append(
+            f"{root / 'plugins' / namespace}: {repository} publishes the plugin "
+            f"{namespace!r}, so it belongs here"
+        )
+    for plugin in plugins:
+        skills, found = plugin_problems(root, plugin)
+        problems.extend(found)
+        identities.extend(f"{plugin.name}:{skill.name}" for skill in skills)
         if (
-            not isinstance(fields.get("description"), str)
-            or not str(fields["description"]).strip()
+            plugin.name == namespace
+            and skills
+            and is_language_repository(catalog, repository)
+            and (missing := missing_core_conventions(skills))
         ):
-            raise ValueError(f"{path}: describe when to use the skill")
-        if linked := pointers(root, path):
-            raise ValueError(
-                f"{path}: put the rule in this skill instead of linking to "
-                + ", ".join(linked)
+            warnings.append(
+                f"{namespace} lacks the core conventions: " + ", ".join(missing)
             )
-        identities.append(f"{namespace}:{name}")
-    return identities
+    if problems:
+        raise PluginCheckError("\n".join(problems))
+    return Report(identities, warnings)
 
 
 def main() -> int:
@@ -115,8 +184,13 @@ def main() -> int:
     parser.add_argument("--select", action="append", default=[])
     args = parser.parse_args()
     try:
-        names = check(args.root, args.repository_name or args.root.resolve().name)
-        if not update(args.root.resolve(), None, args.select, False):
+        catalog = published_catalog()
+        report = check(
+            args.root, args.repository_name or args.root.resolve().name, catalog
+        )
+        for warning in report.warnings:
+            print(f"warning: {warning}", file=sys.stderr)
+        if not update(args.root.resolve(), catalog, args.select, False):
             fix = ["repo-standards", "apply", str(args.root)]
             for entry in args.select:
                 fix.extend(["--select", entry])
@@ -133,7 +207,7 @@ def main() -> int:
     ) as error:
         print(error, file=sys.stderr)
         return 1
-    print("\n".join(names))
+    print("\n".join(report.identities))
     return 0
 
 

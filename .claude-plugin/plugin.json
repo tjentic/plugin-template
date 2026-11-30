@@ -1,5 +1,0 @@
-{
-  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "template",
-  "description": "Set up repository standards, and create, check and update plugin skills and hooks."
-}

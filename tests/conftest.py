@@ -1,4 +1,6 @@
+import json
 import subprocess
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 import pytest
@@ -76,3 +78,37 @@ def published_marketplace(
 @pytest.fixture
 def catalog(published_marketplace: Path) -> Catalog:
     return Catalog.read(published_marketplace / "plugins.toml")
+
+
+def skill_text(name: str, body: str = "Use it.", extra: str = "") -> str:
+    return f"---\nname: {name}\ndescription: Use for {name}.\n{extra}---\n\n{body}\n"
+
+
+@pytest.fixture
+def make_plugin() -> Callable[..., Path]:
+    """Write `plugins/<name>/` in a repository whose manifests list `listed`.
+
+    `skills` holds `kind/name` paths below the plugin's `skills/`, such as
+    `conventions/testing`. It returns the plugin's folder.
+    """
+
+    def write(
+        repository: Path,
+        name: str,
+        skills: Iterable[str],
+        listed: Iterable[str] = ("./skills/conventions/", "./skills/tasks/"),
+    ) -> Path:
+        plugin = repository / "plugins" / name
+        for manifest in (".claude-plugin", ".codex-plugin"):
+            (plugin / manifest).mkdir(parents=True, exist_ok=True)
+            (plugin / manifest / "plugin.json").write_text(
+                json.dumps({"name": name, "skills": list(listed)}),
+                encoding="utf-8",
+            )
+        for skill in skills:
+            path = plugin / "skills" / skill
+            path.mkdir(parents=True, exist_ok=True)
+            (path / "SKILL.md").write_text(skill_text(path.name), encoding="utf-8")
+        return plugin
+
+    return write

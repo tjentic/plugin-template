@@ -1,0 +1,5 @@
+{
+  "description": "Decide where a standard belongs, and create skills for TJentic plugins.",
+  "name": "template",
+  "skills": ["./skills/conventions/", "./skills/tasks/"]
+}
