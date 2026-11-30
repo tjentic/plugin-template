@@ -10,7 +10,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./
-      - run: uv run --locked ruff format --check src skills tests
-      - run: uv run --locked ruff check src skills tests
-      - run: uv run --locked mypy --strict src skills tests
+      - run: uv run --locked ruff format --check src plugins tests
+      - run: uv run --locked ruff check src plugins tests
+      - run: uv run --locked mypy --strict src plugins tests
       - run: uv run --locked pytest -q

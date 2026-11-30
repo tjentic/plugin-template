@@ -1,0 +1,6 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "template",
+  "description": "Decide where a standard belongs, and create skills for TJentic plugins.",
+  "skills": ["./skills/conventions/", "./skills/tasks/"]
+}

@@ -26,7 +26,7 @@ runs:
         case "$CHECK_SKILLS" in
           true)
             uv run --no-dev --locked --project "$GITHUB_ACTION_PATH" python \
-              "$GITHUB_ACTION_PATH/skills/new-skill/scripts/check_skills.py" . \
+              "$GITHUB_ACTION_PATH/plugins/template/skills/tasks/new-skill/scripts/check_skills.py" . \
               --repository-name "${GITHUB_REPOSITORY#*/}" "${args[@]}"
             ;;
           false)

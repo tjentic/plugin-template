@@ -10,14 +10,15 @@ skill that already owns that task. For a new skill, write its full invocation
 once before creating files. For example, a repository README review in
 `documentation-standards` belongs at `documentation:repository-readme`.
 
-First use [template:placement](../placement/SKILL.md) to decide whether it is a
+First use [template:placement](../../conventions/placement/SKILL.md) to decide whether it is a
 standard at all and which publisher owns it. Put a new standard in the existing
 publisher repository that owns its language or subject. A framework's
 conventions, such as SeaORM, SQLx or Tauri, form a plugin inside its language's
 standards repository, for example `seaorm` in `rust-standards`. Never create a
 repository for it. Add it to the list in
 [tjentic/marketplace](https://github.com/tjentic/marketplace/blob/main/plugins.toml)
-with its repository, its `path` such as `plugins/seaorm`, its `dependencies`,
+with its repository, its `path` (every plugin is at `plugins/<plugin>`, such as
+`plugins/seaorm`), its `dependencies`,
 and `match` patterns only when file names can identify it. That one list is how
 projects select the plugin and how both hosts install it. Don't add a
 marketplace file to the publisher.
@@ -27,9 +28,27 @@ Use the domain as the plugin manifest's `name` and the task as the skill's
 namespace. Keep the namespace consistent across host manifests and marketplace
 entries. Preserve Git repository URLs and language package names.
 
-Create `skills/<task>/SKILL.md` with YAML frontmatter. Set `name` to the directory
-name and describe when the skill applies. Write the instructions the agent needs
-for that task.
+Decide whether it is a convention or a task. A convention is a rule work
+follows and opens with `Owns …`. A task is a procedure that needs judgement,
+such as review or design. Create `plugins/<plugin>/skills/conventions/<name>/SKILL.md` or
+`plugins/<plugin>/skills/tasks/<name>/SKILL.md`, never anywhere else and never deeper: Claude
+Code finds nothing nested further. Name a family with a prefix
+(`errors-carriers`), not a subfolder. Keep deterministic steps out of the skill:
+a task may ship them as `scripts/` beside its `SKILL.md`, and anything that
+changes how the agent runs belongs in TJentic.
+
+The frontmatter holds only `name` and `description`. Set `name` to the
+directory name and describe when the skill applies. Write the instructions the
+agent needs for that task.
+
+List each folder the plugin uses in both of its manifests,
+`plugins/<plugin>/.claude-plugin/plugin.json` and
+`plugins/<plugin>/.codex-plugin/plugin.json`:
+`"skills": ["./skills/conventions/", "./skills/tasks/"]`. Claude Code adds the
+listed folders to `skills/`, while Codex then reads only the listed folders, so
+a folder missing from either manifest is silently skipped. A publisher with
+several plugins, such as a framework beside its language, gives each its own
+folder under `plugins/`. Never put a plugin or a skill at the repository root.
 
 Write each convention in full in the one skill that applies it, named by its
 subject, such as `rust:error-handling`. That `SKILL.md` is the rule's only
@@ -38,14 +57,20 @@ model chooses to, so a skill that points to a rule elsewhere can be skipped. Put
 the checks for the rule after its text in the same skill. Give each convention
 its own skill instead of an umbrella skill that lists several. Never add
 `standards/convention/`. A skill may link to sibling skills and to files in its
-own directory. To send a convention at session start as well, name its skill in
-the plugin's `SessionStart` hook, as [template:new-hook](../new-hook/SKILL.md)
-describes.
+own directory.
 
-Use [template:new-repo](../new-repo/SKILL.md) to select contributor standards
-for the repository's implementation, hooks and tests. Check that a fresh
-contributor session receives a selected convention and that an unrelated
-consumer keeps its own plugin selections.
+A language repository publishes a convention for each of code-style, naming,
+project-layout, domain-design, error-handling, testing, toolchain and
+dependency-selection. The check warns about each one it lacks.
+
+Select contributor standards for the repository's implementation with the
+template's command. Resolve the template root five directories above this
+skill. Check that a fresh contributor session receives a selected convention and
+that an unrelated consumer keeps its own plugin selections.
+
+```sh
+uv run --isolated --locked --project "$template_root" repo-standards apply "$repo" --workflow
+```
 
 For a new TJentic plugin repository, install the [consumer CI workflow](assets/check-plugin.yml)
 in `.github/workflows/` so the same check runs for later contributors. If the target
