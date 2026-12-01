@@ -155,6 +155,9 @@ reviewed commit. It checks every `plugins/<plugin>/`. The action fails for:
   outside its plugin's `skills/`. Write each convention in full in its own
   skill.
 
+The action also runs `check-docs` from documentation-standards on the whole
+repository, so a broken link or a design page under `docs/` fails the check.
+
 It warns, without failing, when a language repository lacks a convention for
 code-style, naming, project-layout, domain-design, error-handling, testing,
 toolchain or dependency-selection. A repository counts as a language when the
