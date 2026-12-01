@@ -1,5 +1,5 @@
 name: Check repository standards
-description: Check project plugin selections against the tjentic marketplace's plugin list and optionally check published skill names.
+description: Check project plugin selections against the tjentic marketplace's plugin list optionally check published skill names, and check the repository's Markdown with `check-docs`.
 inputs:
   select:
     description: Plugin names such as rust or diesel, one per line, in addition to file detection.
@@ -13,6 +13,10 @@ runs:
     - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884
       with:
         enable-cache: false
+    - name: Check documentation
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      run: uv tool run --isolated --from "git+https://github.com/tjentic/documentation-standards.git@9be78011085c20c562461abf14b3c12cd3787a8c#subdirectory=packages/check-docs" check-docs --root .
     - shell: bash
       env:
         SELECT: ${{ inputs.select }}
