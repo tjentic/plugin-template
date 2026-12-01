@@ -4,3 +4,6 @@ source = "https://github.com/tjentic/marketplace.git"
 
 [plugins."python@tjentic"]
 enabled = true
+
+[plugins."personal@tjentic"]
+enabled = true
