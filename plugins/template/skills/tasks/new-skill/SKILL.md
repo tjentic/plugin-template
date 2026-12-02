@@ -11,7 +11,9 @@ once before creating files. For example, a repository README review in
 `documentation-standards` belongs at `documentation:repository-readme`.
 
 First use [template:placement](../../conventions/placement/SKILL.md) to decide whether it is a
-standard at all and which publisher owns it. Put a new standard in the existing
+standard at all and which publisher owns it, and check each rule holds everywhere
+the target plugin loads. A new plugin is [template:new-plugin](../new-plugin/SKILL.md),
+and changing an existing skill is [template:update-skill](../update-skill/SKILL.md). Put a new standard in the existing
 publisher repository that owns its language or subject. A framework's
 conventions, such as SeaORM, SQLx or Tauri, form a plugin inside its language's
 standards repository, for example `seaorm` in `rust-standards`. Never create a
