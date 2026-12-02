@@ -12,11 +12,12 @@ its `SKILL.md` both use the task name.
 
 Decide whether something is a standard at all, which publisher owns it, and
 whether it holds everywhere its plugin loads, with `template:placement`.
-Name a skill or plugin with `template:naming`.
+Name a skill or plugin with `template:naming`, and write its text with `template:writing`.
 Create a plugin with `template:new-plugin`, and change, move or remove a skill
 with `template:update-skill`.
 [Placement rule](plugins/template/skills/conventions/placement/SKILL.md) ·
 [Naming rule](plugins/template/skills/conventions/naming/SKILL.md) ·
+[Writing rule](plugins/template/skills/conventions/writing/SKILL.md) ·
 [Create a plugin](plugins/template/skills/tasks/new-plugin/SKILL.md) ·
 [Update a skill](plugins/template/skills/tasks/update-skill/SKILL.md)
 

@@ -26,7 +26,7 @@ projects select the plugin and how both hosts install it. Don't add a
 marketplace file to the publisher.
 
 Use the domain as the plugin manifest's `name` and the task as the skill's
-`name`, chosen as [template:naming](../../conventions/naming/SKILL.md) says. Strip the repository suffix `-standards` from a standards plugin's
+`name`, chosen as [template:naming](../../conventions/naming/SKILL.md) says. Write its text as [template:writing](../../conventions/writing/SKILL.md) says. Strip the repository suffix `-standards` from a standards plugin's
 namespace. Keep the namespace consistent across host manifests and marketplace
 entries. Preserve Git repository URLs and language package names.
 
