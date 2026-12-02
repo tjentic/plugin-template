@@ -7,3 +7,6 @@ enabled = true
 
 [plugins."personal@tjentic"]
 enabled = true
+
+[plugins."design@tjentic"]
+enabled = true
