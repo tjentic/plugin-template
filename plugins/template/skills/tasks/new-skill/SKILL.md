@@ -26,7 +26,7 @@ projects select the plugin and how both hosts install it. Don't add a
 marketplace file to the publisher.
 
 Use the domain as the plugin manifest's `name` and the task as the skill's
-`name`. Strip the repository suffix `-standards` from a standards plugin's
+`name`, chosen as [template:naming](../../conventions/naming/SKILL.md) says. Strip the repository suffix `-standards` from a standards plugin's
 namespace. Keep the namespace consistent across host manifests and marketplace
 entries. Preserve Git repository URLs and language package names.
 
@@ -34,8 +34,8 @@ Decide whether it is a convention or a task. A convention is a rule work
 follows and opens with `Owns …`. A task is a procedure that needs judgement,
 such as review or design. Create `plugins/<plugin>/skills/conventions/<name>/SKILL.md` or
 `plugins/<plugin>/skills/tasks/<name>/SKILL.md`, never anywhere else and never deeper: Claude
-Code finds nothing nested further. Name a family with a prefix
-(`errors-carriers`), not a subfolder. Keep deterministic steps out of the skill:
+Code finds nothing nested further. Give a family member a
+prefixed name (`errors-carriers`), not a subfolder. Keep deterministic steps out of the skill:
 a task may ship them as `scripts/` beside its `SKILL.md`, and anything that
 changes how the agent runs belongs in TJentic.
 
