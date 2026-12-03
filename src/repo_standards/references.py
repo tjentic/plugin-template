@@ -89,11 +89,11 @@ def readme_problems(readme: Path, published: Mapping[str, Iterable[str]]) -> lis
     """Each skill missing from a README's skills table that lists its plugin."""
     if not readme.is_file():
         return []
-    listed = {
-        identity
-        for cell in skill_rows(readme.read_text(encoding="utf-8"))
-        for identity in identities(cell)
-    }
+    try:
+        text = readme.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return [f"{readme}: save it as UTF-8"]
+    listed = {identity for cell in skill_rows(text) for identity in identities(cell)}
     tabled = {plugin for plugin, _ in listed}
     return [
         f"{readme}: add a table row for {plugin}:{name}"

@@ -83,3 +83,9 @@ def test_readme_problems_read_only_tables_headed_skill(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     assert readme_problems(readme, PUBLISHED) == []
+
+
+def test_readme_problems_report_a_readme_that_is_not_utf8(tmp_path: Path) -> None:
+    readme = tmp_path / "README.md"
+    readme.write_bytes(b"\xff\xfe| Skill |")
+    assert readme_problems(readme, PUBLISHED) == [f"{readme}: save it as UTF-8"]

@@ -78,6 +78,8 @@ def test_text_problems_leave_a_task_free_to_open_its_own_way() -> None:
         ("Keep the rule that TJ\nAgents shipped.", []),
         ("Keep X (Source: Tommy). Then run `tj review` after.", [1]),
         ("- Keep it. Source: Tommy, e.g. TJ said so.", []),
+        ("Source: Tommy, 2026-12-01. `tj handoff` refuses it.", [1]),
+        ("Source: Tommy\n# Heading\nTJentic runs.", [3]),
         ("1. Step.\n\n   ```sh\n   tj claude\n   ```\n", []),
         ("| a | Source: Tommy |\n| b | run `tj review` |", [2]),
         ("The tjentic marketplace lists it.", []),

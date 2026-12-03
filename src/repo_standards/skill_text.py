@@ -15,8 +15,8 @@ FENCE = re.compile(
 )
 # A source runs to the end of its sentence, table cell, paragraph or list item.
 SOURCE = re.compile(
-    r"\bSources?:.*?(?=(?<!\.[a-z])\.\s+[A-Z]|\||\n[ \t]*\n"
-    r"|\n[ \t]*(?:[-*+]|\d+\.)[ \t]|\Z)",
+    r"\bSources?:.*?(?=(?<!\.[a-z])\.\s+\S|\||\n[ \t]*\n"
+    r"|\n[ \t]*(?:[-*+#>]|\d+\.)|\Z)",
     re.DOTALL,
 )
 # TJentic and its `tj` command. TJ Agents, its retired predecessor, may be cited.
