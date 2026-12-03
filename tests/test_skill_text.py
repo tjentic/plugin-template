@@ -1,3 +1,4 @@
+import time
 from pathlib import Path
 
 import pytest
@@ -100,6 +101,7 @@ def test_text_problems_leave_a_task_free_to_open_its_own_way() -> None:
         ("The tjentic marketplace lists it.", []),
         ("Use TJX_HOME and mTJ.", []),
         ("- Keep it. Source: Tommy\n>TJ quoted\n", [2]),
+        ("- Keep. Source: Tommy, 2026-11-30\n**Why:** TJentic reloads it.", [2]),
         (
             "Use `` ` `` for code and `<!--` to open.\n\nTJ runs it.\n\nClose `-->`.",
             [3],
@@ -150,6 +152,8 @@ def test_text_warnings_ask_a_task_for_a_check() -> None:
         ("Covers X, use it for Y.", False),
         ("Commit messages\nUse for every commit.", False),
         ("Covers the use of fixtures.", True),
+        ("What to use for C++ errors.", False),
+        ("Rules for the commit messages you use.", False),
     ],
 )
 def test_text_warnings_ask_the_description_when_the_skill_applies(
@@ -179,3 +183,10 @@ def test_text_problems_find_a_check_after_indent_or_inline_code(body: str) -> No
 def test_text_problems_accept_a_check_with_closing_hashes() -> None:
     body = "# Testing\n\nOwns tests.\n\n## Check ##\n\nCheck the tests.\n"
     assert text_problems(CONVENTION, body, body, "python") == []
+
+
+def test_harness_mentions_read_an_unclosed_list_fence_quickly() -> None:
+    text = "1. ```sh\n" + "   run it\n" * 40 + "```\nTJ runs it.\n"
+    started = time.monotonic()
+    assert harness_mentions(text) == [43]
+    assert time.monotonic() - started < 1

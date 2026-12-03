@@ -17,7 +17,7 @@ FENCE_SOURCE = r"""
     (?: (?P<ticks>`{3,}+) (?![^\n]*`) .*? ^[ \t]* (?P=ticks) `* [ \t]*$
       | (?P<tildes>~{3,}+) .*? ^[ \t]* (?P=tildes) ~* [ \t]*$
       | (?:[-*+]|\d+[.)]) [ \t]+ (?P<item>`{3,}+(?![^\n]*`)|~{3,}+) [^\n]*
-        (?:\n(?:[ \t]+[^\n]*)?)*? \n[ \t]+ (?P=item) [`~]* [ \t]*$ )
+        (?:\n(?:[ \t][^\n]*)?)*? \n[ \t]+ (?P=item) [`~]* [ \t]*$ )
 """
 FENCE = re.compile(FENCE_SOURCE, re.MULTILINE | re.DOTALL | re.VERBOSE)
 # Code blocks and HTML comments, whichever opens first, hold no rule text. A
@@ -32,16 +32,16 @@ HIDDEN = re.compile(
 # A source runs to the end of its sentence, table cell, paragraph or list item.
 SOURCE = re.compile(
     r"\bSources?:.*?(?=(?<!\.[a-z])(?<!\b(?:Dr|Mr|Ms))\.\s+\S|\||\n[ \t]*\n"
-    r"|\n[ \t]*(?:(?:[-*+]|#{1,6}|\d+\.)[ \t]|>)|\Z)",
+    r"|\n[ \t]*(?:[-*+>]|(?:#{1,6}|\d+\.)[ \t])|\Z)",
     re.DOTALL,
 )
 # TJentic, its predecessor TJ Agents and its `tj` command; a source may cite them.
 HARNESS = re.compile(r"\bTJ(?:entic)?\b|`tj[ `]|\btj [a-z]")
 SECTION = re.compile(r"^## (.*?)(?:[ \t]+#+)?[ \t]*$", re.MULTILINE)
 SETEXT = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
-# `Use` after a line start or punctuation, or a word that says when.
+# `use` after a line start, punctuation, `to` or `you`, or a word that says when.
 WHEN = re.compile(
-    r"(?:^|[^\w\s])[ \t]*use\b|\b(?:when|whenever|before|after|once)\b",
+    r"(?:^|[^\w\s]|\bto|\byou)[ \t]*use\b|\b(?:when|whenever|before|after|once)\b",
     re.IGNORECASE | re.MULTILINE,
 )
 
