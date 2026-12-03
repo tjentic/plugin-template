@@ -28,14 +28,15 @@ Owns where a standard, skill or rule is published, and the purpose each plugin k
   How the agent's own run behaves is not a standard's subject; it is TJentic's, by the rule above. Source:
   Tommy, 2026-11-29, 2026-11-30 and 2026-12-02.
 - Every plugin has one purpose and one audience, and holds only rules that are true everywhere it loads. A
-  generic plugin, such as `design`, `dev`, `documentation`, `agent` or a language's, names no employer,
-  product owner, wiki, team process or personal preference. A rule true only at an employer goes in `work`,
+  generic plugin, such as `design`, `dev`, `documentation`, `agent` or a language's, names no harness,
+  employer, product owner, wiki, team process or personal preference. A rule true only at an employer goes in `work`,
   only at the current employer in the private `company`, only in your own projects in `personal`, and only in
   one project in that project's `AGENTS.md` or settings. A generic plugin may say that another plugin can
-  raise a floor or name a place, without naming which. Why: a generic plugin loads in repositories whose
+  raise a floor or name a place, or that the harness running the agent may offer a tool, without naming which. Why: a generic plugin loads in repositories whose
   owners never chose the setting-specific rule, and the first `design` plugin shipped employer PRD and
   approver rules that every session would have loaded. Source: Tommy, 2026-12-02 ("different plugins are
-  designed for different purposes, don't add work stuff inside the design").
+  designed for different purposes, don't add work stuff inside the design") and 2026-12-03 (`agent:mistakes`
+  first shipped naming TJ's commands).
 - A language's standards stay in that language's repository: a framework's conventions, such as SeaORM or
   Tauri, are a plugin inside it, never a repository of their own. A genuinely new subject, such as a language
   no publisher covers, gets a new repository. Why: each publisher keeps one release history, CI and packaging,
