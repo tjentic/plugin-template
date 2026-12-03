@@ -1,6 +1,6 @@
 ---
 name: new-plugin
-description: Create a TJentic plugin, either inside an existing publisher or as a new publisher repository, with one stated purpose, and list it in the marketplace.
+description: Use when creating a TJentic plugin, either inside an existing publisher or as a new publisher repository, with one stated purpose, and listing it in the marketplace.
 ---
 
 # Create a plugin
