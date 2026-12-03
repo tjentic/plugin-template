@@ -23,6 +23,7 @@ CHECKED = "# Testing\n\nOwns tests.\n\n## Check\n\nCheck the tests.\n"
         ("# Testing\n\n## Agreed\n\nOwns tests.\n", "Owns tests."),
         ("# Testing\n\n```text\nexample\n```\n\nOwns tests.\n", "Owns tests."),
         ("# Testing\n", ""),
+        ("# T\n\n    <!-- generated -->\n\nOwns x.\n", "Owns x."),
         ("# Testing\n\n<!-- note -->\n  ## Agreed\nOwns tests.\n", "Owns tests."),
         ("Testing\n=======\n\nOwns tests.\n", "Owns tests."),
         ("Testing\n-------\n\nOwns tests.\n", "Owns tests."),
@@ -107,6 +108,11 @@ def test_text_problems_leave_a_task_free_to_open_its_own_way() -> None:
             [3],
         ),
         ("Write <!-- in HTML.\n\nTJ runs it.\n\nThen -->.", [3]),
+        (
+            "- Do:\n  - ```sh\n    uv sync\n  - Then TJ runs.\n  - Or:\n    ```sh\n    ```\n",
+            [4],
+        ),
+        ("<!-->\n\nTJ runs it.\n\n<!-- end -->\n", [3]),
         ("- ```sh\n  run\n\nTJ runs it.\n\n```sh\nx\n```\n", [4]),
     ],
 )

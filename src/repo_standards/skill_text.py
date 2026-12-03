@@ -10,14 +10,15 @@ from repo_standards.plugin_layout import Skill
 
 # A fenced code block, closed by a fence at least as long as its opener, and a
 # backtick opener's line holds no other backtick. One opened on a list item's
-# first line ends at an indented closer before the item's text runs out. An
-# unclosed fence matches nothing, so its text is still checked.
+# first line ends at an indented closer before the item's text or the list's
+# next item. An unclosed fence matches nothing, so its text is still checked.
 FENCE_SOURCE = r"""
     ^[ \t]*
     (?: (?P<ticks>`{3,}+) (?![^\n]*`) .*? ^[ \t]* (?P=ticks) `* [ \t]*$
       | (?P<tildes>~{3,}+) .*? ^[ \t]* (?P=tildes) ~* [ \t]*$
       | (?:[-*+]|\d+[.)]) [ \t]+ (?P<item>`{3,}+(?![^\n]*`)|~{3,}+) [^\n]*
-        (?:\n(?:[ \t][^\n]*)?)*? \n[ \t]+ (?P=item) [`~]* [ \t]*$ )
+        (?:\n (?![ \t]*(?:[-*+]|\d+[.)])[ \t]) (?:[ \t][^\n]*)?)*?
+        \n[ \t]+ (?P=item) [`~]* [ \t]*$ )
 """
 FENCE = re.compile(FENCE_SOURCE, re.MULTILINE | re.DOTALL | re.VERBOSE)
 # Code blocks and HTML comment blocks, whichever opens first, hold no rule text. A
@@ -26,7 +27,7 @@ FENCE = re.compile(FENCE_SOURCE, re.MULTILINE | re.DOTALL | re.VERBOSE)
 # marker written as code opens no block, but is kept.
 HIDDEN = re.compile(
     rf"""(?P<span>(?<!`)(?P<run>`++)[^\n]+?(?<!`)(?P=run)(?!`))
-       | ^[ ]{{0,3}}<!--.*?--> | {FENCE_SOURCE}""",
+       | ^[ ]{{0,3}}<!--(?:-?>|.*?-->) | {FENCE_SOURCE}""",
     re.MULTILINE | re.DOTALL | re.VERBOSE,
 )
 # A source runs to the end of its sentence, table cell, paragraph or list item.
@@ -38,6 +39,8 @@ SOURCE = re.compile(
 # TJentic, its predecessor TJ Agents and its `tj` command; a source may cite them.
 HARNESS = re.compile(r"\bTJ(?:entic)?\b|`tj[ `]|\btj [a-z]")
 SECTION = re.compile(r"^## (.*?)(?:[ \t]+#+)?[ \t]*$", re.MULTILINE)
+# Any HTML comment, which never holds a skill's opening line.
+COMMENT = re.compile(r"<!--(?:-?>|.*?-->)", re.DOTALL)
 SETEXT = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
 WHEN = re.compile(r"\b(?:use|when|whenever|before|after|once)\b", re.IGNORECASE)
 
@@ -79,7 +82,7 @@ def ends_with_check(body: str) -> bool:
 def opening(body: str) -> str:
     """The first line of the first paragraph that isn't a heading, ATX or setext."""
     paragraph: list[str] = []
-    for line in hide(body).splitlines():
+    for line in blank(hide(body), COMMENT).splitlines():
         text = line.strip()
         if SETEXT.fullmatch(line):
             paragraph = []  # the open paragraph was a title, or this is a rule
