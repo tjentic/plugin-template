@@ -1,0 +1,62 @@
+from pathlib import Path
+
+import pytest
+
+from repo_standards.references import identities, readme_problems, stale_references
+
+PUBLISHED = {"dev": ["branching", "review"], "design": ["levels"]}
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        (
+            "Run `dev:review`, then /dev:branching.",
+            [("dev", "review"), ("dev", "branching")],
+        ),
+        ("```sh\ndocker run python:slim\n```", []),
+        ("- Keep it. Source: TJ Agents `dev:old`.", []),
+        ("Recorded in [`dev:old`](https://github.com/tj-agents/dev/x.md).", []),
+        ("Pin python:3.12 and dev@tjentic.", []),
+        ("See https://example.org/dev:old.", []),
+    ],
+)
+def test_identities_find_current_skill_names(
+    text: str, found: list[tuple[str, str]]
+) -> None:
+    assert identities(text) == found
+
+
+def test_stale_references_flag_a_name_this_repository_no_longer_publishes(
+    tmp_path: Path,
+) -> None:
+    page = tmp_path / "SKILL.md"
+    page.write_text(
+        "Use `dev:review`, not `dev:reviewing`. Ask `agent:old`.\n", encoding="utf-8"
+    )
+    assert stale_references([page], PUBLISHED) == [
+        f"{page}: dev:reviewing is not a published skill; name its replacement"
+    ]
+
+
+def test_readme_problems_require_a_row_for_each_skill_of_a_tabled_plugin(
+    tmp_path: Path,
+) -> None:
+    readme = tmp_path / "README.md"
+    readme.write_text(
+        "Prose names `design:levels`.\n\n| Skill | Covers |\n| --- | --- |\n"
+        "| [`dev:review`](plugins/dev/skills/tasks/review/SKILL.md) | Review |\n",
+        encoding="utf-8",
+    )
+    assert readme_problems(readme, PUBLISHED) == [
+        f"{readme}: add a table row for dev:branching"
+    ]
+
+
+def test_readme_problems_leave_a_readme_without_a_skills_table(
+    tmp_path: Path,
+) -> None:
+    readme = tmp_path / "README.md"
+    readme.write_text("Use `dev:review`.\n", encoding="utf-8")
+    assert readme_problems(readme, PUBLISHED) == []
+    assert readme_problems(tmp_path / "missing.md", PUBLISHED) == []

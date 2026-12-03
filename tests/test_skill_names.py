@@ -5,10 +5,11 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from conftest import select_template, skill_text
 from marketplace.catalog import Catalog
 
-from repo_standards.plugin_layout import CORE_CONVENTIONS
-from repo_standards.skill_names import PluginCheckError, check
+from repo_standards.plugin_layout import CORE_CONVENTIONS, Skill
+from repo_standards.skill_names import PluginCheckError, check, name_warnings
 
 SCRIPT = (
     Path(__file__).resolve().parents[1]
@@ -40,14 +41,11 @@ def test_published_identity(
     valid: bool,
 ) -> None:
     make_plugin(tmp_path, plugin, [f"conventions/{skill}"] if skill else [])
+    select_template(tmp_path)
     if skill:
         (
             tmp_path / "plugins" / plugin / "skills/conventions" / skill / "SKILL.md"
-        ).write_text(
-            f"---\nname: {declared}\n"
-            "description: Review the README.\n---\nRead the guide.\n",
-            encoding="utf-8",
-        )
+        ).write_text(skill_text(declared), encoding="utf-8")
     result = subprocess.run(
         [
             sys.executable,
@@ -87,12 +85,13 @@ def test_python_hook_requires_project_plugins(
     hooks.mkdir()
     (hooks / "startup.py").touch()
     plugin = "python@tjentic"
+    template = {"template@tjentic": True}
     if claude_enabled is not None:
         (tmp_path / ".claude").mkdir()
         (tmp_path / ".claude/settings.json").write_text(
             json.dumps(
                 {
-                    "enabledPlugins": {plugin: claude_enabled},
+                    "enabledPlugins": {plugin: claude_enabled, **template},
                     "extraKnownMarketplaces": {
                         "tjentic": {
                             "source": {
@@ -110,7 +109,8 @@ def test_python_hook_requires_project_plugins(
         (tmp_path / ".codex/config.toml").write_text(
             '[marketplaces.tjentic]\nsource_type = "git"\n'
             'source = "https://github.com/tjentic/marketplace.git"\n'
-            f'[plugins."{plugin}"]\nenabled = {str(codex_enabled).lower()}\n',
+            f'[plugins."{plugin}"]\nenabled = {str(codex_enabled).lower()}\n'
+            '[plugins."template@tjentic"]\nenabled = true\n',
             encoding="utf-8",
         )
     result = subprocess.run(
@@ -166,10 +166,7 @@ def test_rules_live_in_their_skill(
     )
     for name in ("diagram", "page-layout"):
         folder = plugin / "skills/conventions" / name
-        (folder / "SKILL.md").write_text(
-            f"---\nname: {name}\ndescription: Use for {name}.\n---\n\n{body}\n",
-            encoding="utf-8",
-        )
+        (folder / "SKILL.md").write_text(skill_text(name, body), encoding="utf-8")
     (plugin / "skills/conventions/diagram/references").mkdir()
     (plugin / "skills/conventions/diagram/references/detail.md").touch()
     (tmp_path / "docs").mkdir()
@@ -179,6 +176,7 @@ def test_rules_live_in_their_skill(
     (tmp_path / "standards/convention").mkdir(parents=True)
     if convention:
         (tmp_path / "standards/convention/diagram.md").write_text("# Diagram\n")
+    select_template(tmp_path)
     result = subprocess.run(
         [
             sys.executable,
@@ -353,8 +351,7 @@ def test_check_allows_only_name_and_description_in_frontmatter(
     plugin = make_plugin(tmp_path, "sample", ["conventions/testing"])
     path = plugin / "skills/conventions/testing/SKILL.md"
     path.write_text(
-        "---\nname: testing\ndescription: Use for tests.\nkind: convention\n"
-        "metadata:\n  owner: me\n---\nTest it.\n",
+        skill_text("testing", extra="kind: convention\nmetadata:\n  owner: me\n"),
         encoding="utf-8",
     )
     assert failures(tmp_path, catalog) == [
@@ -443,6 +440,7 @@ def test_command_prints_warnings_and_still_passes(
     tmp_path: Path, make_plugin: Callable[..., Path]
 ) -> None:
     make_plugin(tmp_path, "python", ["conventions/code-style"])
+    select_template(tmp_path, "python")
     result = subprocess.run(
         [
             sys.executable,
@@ -458,3 +456,84 @@ def test_command_prints_warnings_and_still_passes(
     )
     assert result.returncode == 0, result.stderr
     assert "warning: python lacks the core conventions: naming," in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("skills", "warned"),
+    [
+        (["migrations", "naming"], []),
+        (["code-style", "code-excerpts"], []),
+        (["errors-carriers", "errors-results"], []),
+        (["error-handling", "project-layout"], []),
+        (["one-cutover", "naming"], ["one-cutover"]),
+    ],
+)
+def test_name_warnings_ask_for_one_word_unless_a_sibling_needs_telling_apart(
+    skills: list[str], warned: list[str]
+) -> None:
+    found = name_warnings(
+        "sample", [Skill(Path(name), "conventions", name) for name in skills]
+    )
+    assert [warning.partition(":")[2].partition(":")[0] for warning in found] == warned
+
+
+def test_check_rejects_a_stale_skill_name_outside_designs(
+    tmp_path: Path, make_plugin: Callable[..., Path], catalog: Catalog
+) -> None:
+    make_plugin(tmp_path, "sample", ["conventions/testing"])
+    (tmp_path / "designs").mkdir()
+    (tmp_path / "designs/rename.md").write_text(
+        "`sample:tests` became `sample:testing`.\n", encoding="utf-8"
+    )
+    (tmp_path / "AGENTS.md").write_text("Run `sample:tests`.\n", encoding="utf-8")
+    assert failures(tmp_path, catalog) == [
+        (
+            f"{tmp_path / 'AGENTS.md'}: sample:tests is not a published skill; "
+            "name its replacement"
+        )
+    ]
+
+
+@pytest.mark.parametrize("selected", [True, False])
+def test_command_requires_the_publisher_to_select_the_template(
+    tmp_path: Path, make_plugin: Callable[..., Path], selected: bool
+) -> None:
+    make_plugin(tmp_path, "sample", ["conventions/testing"])
+    if selected:
+        select_template(tmp_path)
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), str(tmp_path), "--repository-name", "sample"],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=10,
+    )
+    assert (result.returncode == 0) == selected, result.stderr
+    if not selected:
+        assert "--select template" in result.stderr
+
+
+def test_check_requires_a_readme_row_for_each_skill_of_a_tabled_plugin(
+    tmp_path: Path, make_plugin: Callable[..., Path], catalog: Catalog
+) -> None:
+    make_plugin(tmp_path, "sample", ["conventions/testing", "tasks/review"])
+    readme = tmp_path / "README.md"
+    readme.write_text(
+        "| Skill | Covers |\n| --- | --- |\n| `sample:testing` | Tests |\n",
+        encoding="utf-8",
+    )
+    assert failures(tmp_path, catalog) == [
+        f"{readme}: add a table row for sample:review"
+    ]
+
+
+def test_check_warns_about_a_hyphenated_name_without_a_sibling(
+    tmp_path: Path, make_plugin: Callable[..., Path], catalog: Catalog
+) -> None:
+    make_plugin(tmp_path, "sample", ["conventions/testing", "tasks/one-cutover"])
+    assert check(tmp_path, "sample", catalog).warnings == [
+        (
+            "sample:one-cutover: use one plain word, or hyphenate only beside a "
+            "sibling that one word can't tell apart"
+        )
+    ]

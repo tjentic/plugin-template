@@ -5,7 +5,7 @@ import re
 import shlex
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
@@ -13,9 +13,10 @@ from marketplace.catalog import Catalog
 from marketplace.errors import MarketplaceError
 from tomlkit.exceptions import TOMLKitError
 
-from repo_standards.cli import update
+from repo_standards.cli import project_paths, update
 from repo_standards.errors import RepoStandardsError
 from repo_standards.plugin_layout import (
+    CORE_CONVENTIONS,
     Skill,
     find_skills,
     manifest_problems,
@@ -24,9 +25,11 @@ from repo_standards.plugin_layout import (
     root_problems,
 )
 from repo_standards.plugins import published_catalog
+from repo_standards.references import RECORDS, readme_problems, stale_references
+from repo_standards.skill_text import FENCE, text_problems, text_warnings
 
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-FENCE = re.compile(r"^(`{3,}|~{3,}).*?^\1[ \t]*$", re.MULTILINE | re.DOTALL)
+TEMPLATE = "template"
 LINK = re.compile(r"\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
 
 
@@ -42,18 +45,29 @@ class Report:
     warnings: list[str]
 
 
-def frontmatter(path: Path) -> dict[str, object]:
-    text = path.read_text(encoding="utf-8")
+@dataclass(slots=True)
+class Findings:
+    """The rules a plugin breaks, and what it could do better."""
+
+    problems: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+    def extend(self, other: Findings) -> None:
+        self.problems.extend(other.problems)
+        self.warnings.extend(other.warnings)
+
+
+def split_skill(text: str, path: Path) -> tuple[dict[str, object], str]:
+    """A `SKILL.md`'s frontmatter fields and its instructions."""
     lines = text.splitlines()
     if not lines or lines[0] != "---" or "---" not in lines[1:]:
         raise ValueError(f"{path}: missing YAML frontmatter")
     end = lines.index("---", 1)
     fields = yaml.safe_load("\n".join(lines[1:end]))
-    if not isinstance(fields, dict) or not any(
-        line.strip() for line in lines[end + 1 :]
-    ):
+    body = "\n".join(lines[end + 1 :])
+    if not isinstance(fields, dict) or not body.strip():
         raise ValueError(f"{path}: expected skill metadata and instructions")
-    return fields
+    return fields, body
 
 
 def pointers(root: Path, plugin: Path, skill: Path) -> list[str]:
@@ -86,12 +100,33 @@ def is_language_repository(catalog: Catalog, repository: str) -> bool:
     )
 
 
-def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> list[str]:
+def name_warnings(namespace: str, skills: list[Skill]) -> list[str]:
+    """Hyphenated names with no sibling they must be told apart from.
+
+    A sibling shares a word with the name, as `code-style` does with
+    `code-excerpts`, or the family prefix of `errors-carriers`. The core
+    convention names are fixed for every language.
+    """
+    words = {skill.name: set(skill.name.split("-")) for skill in skills}
+    return [
+        f"{namespace}:{name}: use one plain word, or hyphenate only beside a "
+        "sibling that one word can't tell apart"
+        for name, parts in words.items()
+        if len(parts) > 1
+        and name not in CORE_CONVENTIONS
+        and not any(
+            parts & other for sibling, other in words.items() if sibling != name
+        )
+    ]
+
+
+def skill_findings(root: Path, plugin: Path, namespace: str, skill: Skill) -> Findings:
     path = skill.path
+    text = path.read_text(encoding="utf-8")
     try:
-        fields = frontmatter(path)
+        fields, body = split_skill(text, path)
     except ValueError as error:
-        return [str(error)]
+        return Findings([str(error)])
     problems: list[str] = []
     if extra := sorted(set(fields) - {"name", "description"}):
         problems.append(
@@ -107,74 +142,88 @@ def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> li
     if f"-{namespace}-" in f"-{skill.name}-":
         problems.append(f"{namespace}:{skill.name} repeats the plugin namespace")
     description = fields.get("description")
+    warnings: list[str] = []
     if not isinstance(description, str) or not description.strip():
         problems.append(f"{path}: describe when to use the skill")
+    else:
+        warnings.extend(text_warnings(skill, body, description))
     if linked := pointers(root, plugin, path):
         problems.append(
             f"{path}: put the rule in this skill instead of linking to "
             + ", ".join(linked)
         )
-    return problems
+    problems.extend(text_problems(skill, text, body, namespace))
+    return Findings(problems, warnings)
 
 
-def plugin_problems(root: Path, plugin: Path) -> tuple[list[Skill], list[str]]:
-    """Every skill a plugin publishes and every rule it breaks."""
+def plugin_findings(root: Path, plugin: Path) -> tuple[list[Skill], Findings]:
+    """Every skill a plugin publishes, every rule it breaks and what to improve."""
     skills, problems = find_skills(plugin)
+    findings = Findings(problems)
     if not skills:
-        problems.append(
+        findings.problems.append(
             f"{plugin}: expected at least one skills/conventions/<name>/SKILL.md "
             "or skills/tasks/<name>/SKILL.md"
         )
     namespace = plugin.name
-    problems.extend(
+    findings.problems.extend(
         manifest_problems(plugin, namespace, sorted({s.kind for s in skills}))
     )
     for skill in skills:
-        problems.extend(skill_problems(root, plugin, namespace, skill))
+        findings.extend(skill_findings(root, plugin, namespace, skill))
     for name in sorted({s.name for s in skills}):
         if len(same := [s.path for s in skills if s.name == name]) > 1:
-            problems.append(
+            findings.problems.append(
                 f"{namespace}:{name} is defined in {len(same)} places: "
                 + ", ".join(str(path) for path in same)
             )
-    return skills, problems
+    findings.warnings.extend(name_warnings(namespace, skills))
+    return skills, findings
 
 
 def check(root: Path, repository: str, catalog: Catalog) -> Report:
     """Check every plugin under `plugins/`, and that the repository has no other."""
     namespace = repository.removesuffix("-standards")
     if repository == "plugin-template":
-        namespace = "template"
+        namespace = TEMPLATE
     identities: list[str] = []
-    warnings: list[str] = []
-    problems = root_problems(root)
+    published: dict[str, list[str]] = {}
+    findings = Findings(root_problems(root))
     conventions = root / "standards" / "convention"
     if conventions.is_dir() and any(conventions.iterdir()):
-        problems.append(
+        findings.problems.append(
             f"{conventions}: move each convention into the SKILL.md that applies it"
         )
     plugins = plugin_roots(root)
     if root / "plugins" / namespace not in plugins:
-        problems.append(
+        findings.problems.append(
             f"{root / 'plugins' / namespace}: {repository} publishes the plugin "
             f"{namespace!r}, so it belongs here"
         )
     for plugin in plugins:
-        skills, found = plugin_problems(root, plugin)
-        problems.extend(found)
+        skills, found = plugin_findings(root, plugin)
+        findings.extend(found)
         identities.extend(f"{plugin.name}:{skill.name}" for skill in skills)
+        published[plugin.name] = [skill.name for skill in skills]
         if (
             plugin.name == namespace
             and skills
             and is_language_repository(catalog, repository)
             and (missing := missing_core_conventions(skills))
         ):
-            warnings.append(
+            findings.warnings.append(
                 f"{namespace} lacks the core conventions: " + ", ".join(missing)
             )
-    if problems:
-        raise PluginCheckError("\n".join(problems))
-    return Report(identities, warnings)
+    findings.problems.extend(readme_problems(root / "README.md", published))
+    markdown = [
+        root / path
+        for path in project_paths(root)
+        if path.endswith(".md") and not path.startswith(f"{RECORDS}/")
+    ]
+    findings.problems.extend(stale_references(markdown, published))
+    if findings.problems:
+        raise PluginCheckError("\n".join(findings.problems))
+    return Report(identities, findings.warnings)
 
 
 def main() -> int:
@@ -190,9 +239,11 @@ def main() -> int:
         )
         for warning in report.warnings:
             print(f"warning: {warning}", file=sys.stderr)
-        if not update(args.root.resolve(), catalog, args.select, False):
+        # A publisher selects the template, so its tasks load where skills are written.
+        selected = [*args.select, TEMPLATE]
+        if not update(args.root.resolve(), catalog, selected, False):
             fix = ["repo-standards", "apply", str(args.root)]
-            for entry in args.select:
+            for entry in selected:
                 fix.extend(["--select", entry])
             raise ValueError("Run " + shlex.join(fix))
     except (

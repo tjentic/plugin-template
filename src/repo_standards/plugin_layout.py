@@ -47,10 +47,11 @@ class Skill:
 
 @dataclass(frozen=True, slots=True)
 class Manifest:
-    """A client's plugin manifest: its published name and the folders it lists."""
+    """A client's plugin manifest: its published name, description and skill folders."""
 
     path: Path
     name: object
+    description: object
     skill_folders: frozenset[str]
 
 
@@ -116,18 +117,20 @@ def read_manifest(path: Path) -> Manifest:
         listed = folders(data.get("skills"))
     except ValueError as error:
         raise ManifestError(f"{path}: {error}") from error
-    return Manifest(path, data.get("name"), listed)
+    return Manifest(path, data.get("name"), data.get("description"), listed)
 
 
 def manifest_problems(plugin: Path, namespace: str, kinds: Iterable[str]) -> list[str]:
-    """Check both manifests' name, and that each lists every folder in `kinds`."""
+    """Check both manifests agree on name and description and list each of `kinds`."""
     problems = []
+    manifests = []
     for relative in MANIFESTS:
         try:
             manifest = read_manifest(plugin / relative)
         except ManifestError as error:
             problems.append(str(error))
             continue
+        manifests.append(manifest)
         if manifest.name != namespace:
             problems.append(
                 f"{manifest.path}: expected plugin namespace {namespace!r}, "
@@ -137,6 +140,11 @@ def manifest_problems(plugin: Path, namespace: str, kinds: Iterable[str]) -> lis
             f"{manifest.path}: list ./skills/{kind}/ in `skills`"
             for kind in kinds
             if f"skills/{kind}" not in manifest.skill_folders
+        )
+    if any(m.description != manifests[0].description for m in manifests):
+        problems.append(
+            f"{plugin}: give both manifests the same description: "
+            + ", ".join(str(manifest.path) for manifest in manifests)
         )
     return problems
 

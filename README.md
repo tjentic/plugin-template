@@ -154,10 +154,20 @@ reviewed commit. It checks every `plugins/<plugin>/`. The action fails for:
 - a `SKILL.md` outside `skills/conventions/<name>/` and `skills/tasks/<name>/`
   of a plugin, including `skills/<name>/` and anything deeper;
 - a manifest that doesn't list each of those folders the plugin uses, in either
-  client's manifest, or whose name differs from the plugin's folder;
+  client's manifest, whose name differs from the plugin's folder, or whose
+  description differs from the other client's;
 - frontmatter with a field other than `name` and `description`, or a `name`
   that differs from its folder, repeats the namespace or appears twice in a
   plugin;
+- a convention that doesn't open with `Owns …` or has no `## Check` section;
+- a generic plugin whose rule text names TJentic, TJ or its `tj` command,
+  outside code blocks and `Source:` citations. Every plugin except `personal`,
+  `work`, `company` and `template` is generic;
+- a README table of a plugin's skills that lacks a row for one of them, or
+  Markdown outside `designs/` that names one of the repository's plugins with
+  a skill it doesn't publish;
+- client settings that don't select `template`, so its tasks load wherever
+  skills are written;
 - a rule that lives outside the skill that applies it: a file under
   `standards/convention/`, or a skill linking to Markdown in the repository
   outside its plugin's `skills/`. Write each convention in full in its own
@@ -168,7 +178,9 @@ repository, so a broken link or a design page under `docs/` fails the check.
 
 It warns, without failing, when a language repository lacks a convention for
 code-style, naming, project-layout, domain-design, error-handling, testing,
-toolchain or dependency-selection. A repository counts as a language when the
+toolchain or dependency-selection, when a task has no `## Check`, when a
+description doesn't say when to use the skill, and when a hyphenated skill name
+shares no word with a sibling it must be told apart from. A repository counts as a language when the
 marketplace selects its main plugin from file names.
 [Consumer workflow](plugins/template/skills/tasks/new-skill/assets/check-plugin.yml)
 

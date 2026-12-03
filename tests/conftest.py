@@ -6,6 +6,8 @@ from pathlib import Path
 import pytest
 from marketplace.catalog import Catalog
 
+from repo_standards.cli import update
+
 MARKETPLACE_URL = "https://github.com/tjentic/marketplace.git"
 
 PLUGINS = """\
@@ -80,8 +82,17 @@ def catalog(published_marketplace: Path) -> Catalog:
     return Catalog.read(published_marketplace / "plugins.toml")
 
 
-def skill_text(name: str, body: str = "Use it.", extra: str = "") -> str:
-    return f"---\nname: {name}\ndescription: Use for {name}.\n{extra}---\n\n{body}\n"
+def skill_text(name: str, body: str = "", extra: str = "") -> str:
+    """A `SKILL.md` as `template:new-skill` writes it, with `body` among its rules."""
+    return (
+        f"---\nname: {name}\ndescription: Use for {name}.\n{extra}---\n\n"
+        f"# {name}\n\nOwns {name}.\n\n{body}\n\n## Check\n\nCheck {name}.\n"
+    )
+
+
+def select_template(root: Path, *plugins: str) -> None:
+    """Select the template, and `plugins`, in both clients' settings, as a publisher does."""
+    update(root, None, ["template", *plugins], apply=True)
 
 
 @pytest.fixture

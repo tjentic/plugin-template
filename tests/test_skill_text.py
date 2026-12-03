@@ -1,0 +1,121 @@
+from pathlib import Path
+
+import pytest
+
+from repo_standards.plugin_layout import Skill
+from repo_standards.skill_text import (
+    harness_mentions,
+    opening,
+    text_problems,
+    text_warnings,
+)
+
+CONVENTION = Skill(Path("SKILL.md"), "conventions", "testing")
+TASK = Skill(Path("SKILL.md"), "tasks", "review")
+CHECKED = "# Testing\n\nOwns tests.\n\n## Check\n\nCheck the tests.\n"
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ("# Testing\n\nOwns tests.\n", "Owns tests."),
+        ("# Testing\n\n## Agreed\n\nOwns tests.\n", "Owns tests."),
+        ("# Testing\n\n```text\nexample\n```\n\nOwns tests.\n", "Owns tests."),
+        ("# Testing\n", ""),
+    ],
+)
+def test_opening_is_the_first_text_after_the_title(body: str, expected: str) -> None:
+    assert opening(body) == expected
+
+
+def test_text_problems_require_a_convention_to_open_with_owns() -> None:
+    body = "# Testing\n\nWrite tests.\n\n## Check\n\nCheck the tests.\n"
+    assert text_problems(CONVENTION, body, body, "python") == [
+        "SKILL.md: open the convention with `Owns …`, what it governs"
+    ]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "# Testing\n\nOwns tests.\n",
+        "# Testing\n\nOwns tests.\n\n### Check\n",
+        "# Testing\n\nOwns tests.\n\n```markdown\n## Check\n```\n",
+    ],
+)
+def test_text_problems_require_a_convention_to_end_with_a_check(body: str) -> None:
+    assert text_problems(CONVENTION, body, body, "python") == [
+        "SKILL.md: end the convention with a `## Check`"
+    ]
+
+
+def test_text_problems_pass_a_convention_written_as_the_template_says() -> None:
+    assert text_problems(CONVENTION, CHECKED, CHECKED, "python") == []
+
+
+def test_text_problems_leave_a_task_free_to_open_its_own_way() -> None:
+    body = "# Review\n\n1. Read the change.\n"
+    assert text_problems(TASK, body, body, "dev") == []
+
+
+@pytest.mark.parametrize(
+    ("text", "lines"),
+    [
+        ("Run `tj review` first.", [1]),
+        ("Use `tj`.", [1]),
+        ("Where TJentic runs, it records the level.", [1]),
+        ("Ask TJ for the lane.", [1]),
+        ("Then run tj handoff.", [1]),
+        ("Rules first.\n\nWhere TJentic runs, ask it.", [3]),
+        ("- Keep it. Source: TJ Agents `cpp:style`.", []),
+        ("- Keep it. Source: Tommy; TJentic `AGENTS.md`.", []),
+        ("- Keep it. Source: Tommy, 2026-11-30 (\n  'part of tjentic').", []),
+        ("- Keep it. Source: Tommy.\n- Where TJentic runs, ask it.", [2]),
+        ("TJ Agents shipped this rule first.", []),
+        ("```sh\ntj review\n```", []),
+        ("The tjentic marketplace lists it.", []),
+        ("Use TJX_HOME and mTJ.", []),
+    ],
+)
+def test_harness_mentions_find_rule_text_naming_tjentic(
+    text: str, lines: list[int]
+) -> None:
+    assert harness_mentions(text) == lines
+
+
+def test_text_problems_reject_a_harness_name_in_a_generic_plugin() -> None:
+    text = CHECKED + "\nWhere TJentic runs, it merges.\n"
+    assert text_problems(CONVENTION, text, text, "design") == [
+        "SKILL.md: design is a generic plugin, so its rules name no harness; lines 9"
+    ]
+
+
+@pytest.mark.parametrize("plugin", ["personal", "work", "company", "template"])
+def test_text_problems_let_a_setting_plugin_name_the_harness(plugin: str) -> None:
+    text = CHECKED + "\nRun `tj handoff`.\n"
+    assert text_problems(CONVENTION, text, text, plugin) == []
+
+
+def test_text_warnings_ask_a_task_for_a_check() -> None:
+    body = "# Review\n\n1. Read the change.\n"
+    assert text_warnings(TASK, body, "Use to review a change.") == [
+        "SKILL.md: end the task with a `## Check`"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("description", "warned"),
+    [
+        ("Use when naming a skill.", False),
+        ("Use to draft a reply.", False),
+        ("Choose a lane before delegating work.", False),
+        ("Review a documentation change in one pass.", True),
+    ],
+)
+def test_text_warnings_ask_the_description_when_the_skill_applies(
+    description: str, warned: bool
+) -> None:
+    warnings = text_warnings(CONVENTION, CHECKED, description)
+    assert warnings == (
+        ["SKILL.md: say in the description when to use the skill"] if warned else []
+    )

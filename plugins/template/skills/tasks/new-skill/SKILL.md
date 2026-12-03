@@ -1,6 +1,6 @@
 ---
 name: new-skill
-description: Create a reusable skill in a TJentic plugin, choose its published name, and verify that Claude Code and Codex can load it.
+description: Use when creating a skill in a TJentic plugin, to choose its published name, write it as the checker requires and verify that Claude Code and Codex can load it.
 ---
 
 # Create a skill
@@ -40,8 +40,10 @@ a task may ship them as `scripts/` beside its `SKILL.md`, and anything that
 changes how the agent runs belongs in TJentic.
 
 The frontmatter holds only `name` and `description`. Set `name` to the
-directory name and describe when the skill applies. Write the instructions the
-agent needs for that task.
+directory name and describe when the skill applies, such as `Use when …`. Write
+the instructions the agent needs for that task. End every skill
+with a `## Check` section. If the README has a table of the plugin's skills, add
+the skill's row.
 
 List each folder the plugin uses in both of its manifests,
 `plugins/<plugin>/.claude-plugin/plugin.json` and
@@ -55,8 +57,9 @@ folder under `plugins/`. Never put a plugin or a skill at the repository root.
 Write each convention in full in the one skill that applies it, named by its
 subject, such as `rust:error-handling`. That `SKILL.md` is the rule's only
 home: a host loads only the skill's body and reads a linked file only if the
-model chooses to, so a skill that points to a rule elsewhere can be skipped. Put
-the checks for the rule after its text in the same skill. Give each convention
+model chooses to, so a skill that points to a rule elsewhere can be skipped. A
+convention opens with `Owns …` and ends with `## Check`, the checks for its
+rules. Give each convention
 its own skill instead of an umbrella skill that lists several. Never add
 `standards/convention/`. A skill may link to sibling skills and to files in its
 own directory.
@@ -66,12 +69,13 @@ project-layout, domain-design, error-handling, testing, toolchain and
 dependency-selection. The check warns about each one it lacks.
 
 Select contributor standards for the repository's implementation with the
-template's command. Resolve the template root five directories above this
+template's command, and select `template` too: the checker fails a publisher
+whose client settings don't select it. Resolve the template root five directories above this
 skill. Check that a fresh contributor session receives a selected convention and
 that an unrelated consumer keeps its own plugin selections.
 
 ```sh
-uv run --isolated --locked --project "$template_root" repo-standards apply "$repo" --workflow
+uv run --isolated --locked --project "$template_root" repo-standards apply "$repo" --workflow --select template
 ```
 
 For a new TJentic plugin repository, install the [consumer CI workflow](assets/check-plugin.yml)
@@ -83,3 +87,9 @@ using this template's locked uv project. Install the candidate in a disposable
 consumer. Verify its qualified name in Codex's skill picker and Claude Code's
 slash commands, then invoke it and check that the host receives its body. For
 a renamed skill, update installation examples and check an unselected consumer.
+
+## Check
+
+Run the package checker and fix every error it reports. Then check that the
+skill's name says its subject, that its description says when it applies, and
+that a fresh session in both hosts lists and loads it.
