@@ -1,9 +1,9 @@
 ---
-name: placement
+name: plugin-scope
 description: Use when deciding whether something is a standard at all, which publisher repository or plugin a new or changed standard, skill or rule belongs in, and whether it holds everywhere that plugin loads.
 ---
 
-# Standards placement
+# Plugin scope
 
 Owns where a standard, skill or rule is published, and the purpose each plugin keeps.
 
