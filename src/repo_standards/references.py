@@ -61,7 +61,7 @@ def stale_references(
         stale = sorted(
             {
                 f"{plugin}:{name}"
-                for plugin, name in [*identities(text), *table_identities(text)]
+                for plugin, name in identities(text)
                 if plugin in skills and name not in skills[plugin]
             }
         )

@@ -26,13 +26,13 @@ HIDDEN = re.compile(
 )
 # A source runs to the end of its sentence, table cell, paragraph or list item.
 SOURCE = re.compile(
-    r"\bSources?:.*?(?=(?<!\.[a-z])(?<!\b[A-Z])(?<!\b(?:Dr|Mr|Ms))\.\s+\S|\||\n[ \t]*\n"
-    r"|\n[ \t]*(?:[-*+#>]|\d+\.)|\Z)",
+    r"\bSources?:.*?(?=(?<!\.[a-z])(?<!\b(?:Dr|Mr|Ms))\.\s+\S|\||\n[ \t]*\n"
+    r"|\n[ \t]*(?:[-*+>]|#{1,6}|\d+\.)[ \t]|\Z)",
     re.DOTALL,
 )
 # TJentic, its predecessor TJ Agents and its `tj` command; a source may cite them.
 HARNESS = re.compile(r"\bTJ(?:entic)?\b|`tj[ `]|\btj [a-z]")
-SECTION = re.compile(r"^ {0,3}## (.*?)(?:[ \t]+#+)?[ \t]*$", re.MULTILINE)
+SECTION = re.compile(r"^## (.*?)(?:[ \t]+#+)?[ \t]*$", re.MULTILINE)
 SETEXT = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
 WHEN = re.compile(
     r"(?:^|[.;]\s+)Use\b|\b(?:when|whenever|before|after|once)\b", re.IGNORECASE

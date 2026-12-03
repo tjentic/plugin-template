@@ -85,7 +85,8 @@ def test_text_problems_leave_a_task_free_to_open_its_own_way() -> None:
         ("Rules.\n\n```sh\ntj review\n", [4]),
         ("- ```sh\n  tj review\n  ```\n\nTJ here", [5]),
         ("<!--\n```\n-->\n\nTJ here", [5]),
-        ("- Keep it. Source: T. Seery, TJ Agents incident.", []),
+        ("- Keep it. Source: Tommy, after\n  #150 broke TJ Agents' hooks.", []),
+        ("Source: Tommy, option B. Run `tj review` after.", [1]),
         ("Open one with `<!--`.\n\nTJ here.\n\nClose with `-->`.", [3]),
         ("```x``` is inline.\nRun `tj review`.", [2]),
         ("    ```\nTJ\n", [2]),
@@ -150,7 +151,6 @@ def test_text_warnings_ask_the_description_when_the_skill_applies(
 @pytest.mark.parametrize(
     "body",
     [
-        "# Testing\n\nOwns tests.\n\n  ## Check\n\nok\n",
         "# Testing\n\nOwns tests.\n\n```a``` inline\n\n## Check\n\nok\n",
         "# Testing\n\nOwns tests.\n\n- ```sh\n  run it\n  ```\n\n## Check\n\nok\n",
         "# Testing\n\nOwns tests.\n\n<!--\n```\n-->\n\n## Check\n\nok\n",

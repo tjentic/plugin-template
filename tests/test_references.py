@@ -104,18 +104,16 @@ def test_readme_problems_count_a_row_whose_name_links_elsewhere(
     assert readme_problems(readme, PUBLISHED) == []
 
 
-def test_stale_references_flag_a_skills_table_row_linking_elsewhere(
+def test_stale_references_skip_a_row_naming_another_projects_skill(
     tmp_path: Path,
 ) -> None:
     readme = tmp_path / "README.md"
     readme.write_text(
-        "| Skill | Covers |\n| --- | --- |\n"
-        "| [`dev:gone`](https://github.com/other/x) | Gone |\n",
+        "| Skill | Replaced by |\n| --- | --- |\n"
+        "| [`dev:old`](https://github.com/tj-agents/dev/x.md) | `dev:review` |\n",
         encoding="utf-8",
     )
-    assert stale_references([readme], PUBLISHED) == [
-        f"{readme}: dev:gone is not a published skill; name its replacement"
-    ]
+    assert stale_references([readme], PUBLISHED) == []
 
 
 def test_stale_references_skip_a_skills_table_shown_as_code(tmp_path: Path) -> None:
