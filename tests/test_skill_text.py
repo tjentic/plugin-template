@@ -26,6 +26,7 @@ CHECKED = "# Testing\n\nOwns tests.\n\n## Check\n\nCheck the tests.\n"
         ("Testing\n=======\n\nOwns tests.\n", "Owns tests."),
         ("Testing\n-------\n\nOwns tests.\n", "Owns tests."),
         ("Testing\nmore\n=======\n\nOwns tests.\n", "Owns tests."),
+        ("# T\n\nIntro\n    ---\nOwns x.\n", "Intro"),
     ],
 )
 def test_opening_is_the_first_text_after_the_title(body: str, expected: str) -> None:
@@ -80,8 +81,10 @@ def test_text_problems_leave_a_task_free_to_open_its_own_way() -> None:
         ("TJ Agents shipped this rule first.", [1]),
         ("- Keep it. Source: TJ Agents\n  `cpp:style`.", []),
         ("```sh\ntj review\n```", []),
-        ("````md\n```\nTJ inside\n", []),
-        ("Rules.\n\n```sh\ntj review\n", []),
+        ("````md\n```\nTJ inside\n", [3]),
+        ("Rules.\n\n```sh\ntj review\n", [4]),
+        ("- ```sh\n  tj review\n  ```\n\nTJ here", [5]),
+        ("<!--\n```\n-->\n\nTJ here", [5]),
         ("```x``` is inline.\nRun `tj review`.", [2]),
         ("    ```\nTJ\n", [2]),
         ("<!-- moved from TJ Agents -->\nKeep it.", []),
@@ -146,6 +149,8 @@ def test_text_warnings_ask_the_description_when_the_skill_applies(
     [
         "# Testing\n\nOwns tests.\n\n  ## Check\n\nok\n",
         "# Testing\n\nOwns tests.\n\n```a``` inline\n\n## Check\n\nok\n",
+        "# Testing\n\nOwns tests.\n\n- ```sh\n  run it\n  ```\n\n## Check\n\nok\n",
+        "# Testing\n\nOwns tests.\n\n<!--\n```\n-->\n\n## Check\n\nok\n",
     ],
 )
 def test_text_problems_find_a_check_after_indent_or_inline_code(body: str) -> None:

@@ -102,3 +102,17 @@ def test_readme_problems_count_a_row_whose_name_links_elsewhere(
         encoding="utf-8",
     )
     assert readme_problems(readme, PUBLISHED) == []
+
+
+def test_stale_references_flag_a_skills_table_row_linking_elsewhere(
+    tmp_path: Path,
+) -> None:
+    readme = tmp_path / "README.md"
+    readme.write_text(
+        "| Skill | Covers |\n| --- | --- |\n"
+        "| [`dev:gone`](https://github.com/other/x) | Gone |\n",
+        encoding="utf-8",
+    )
+    assert stale_references([readme], PUBLISHED) == [
+        f"{readme}: dev:gone is not a published skill; name its replacement"
+    ]

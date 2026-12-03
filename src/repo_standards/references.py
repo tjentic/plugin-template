@@ -10,7 +10,7 @@ from pathlib import Path
 
 from marketplace.catalog import ORGANIZATION
 
-from repo_standards.skill_text import FENCE, SOURCE, blank
+from repo_standards.skill_text import HIDDEN, SOURCE, blank
 
 NAME = r"/?([a-z][a-z0-9-]*):([a-z][a-z0-9]*(?:-[a-z0-9]+)*)"
 IDENTITY = re.compile(rf"(?<![\w@/.:-]){NAME}(?![\w-])")
@@ -35,9 +35,9 @@ def code_outside_names(span: re.Match[str]) -> str:
 def identities(text: str) -> list[tuple[str, str]]:
     """Every `plugin:skill` a text names as current.
 
-    Code, sources and links to other projects are skipped.
+    Code, comments, sources and links to other projects are skipped.
     """
-    current = CODE_SPAN.sub(code_outside_names, blank(text, FENCE))
+    current = CODE_SPAN.sub(code_outside_names, blank(text, HIDDEN))
     for pattern in (SOURCE, EXTERNAL_LINK):
         current = blank(current, pattern)
     return [(match[1], match[2]) for match in IDENTITY.finditer(current)]
@@ -61,7 +61,7 @@ def stale_references(
         stale = sorted(
             {
                 f"{plugin}:{name}"
-                for plugin, name in identities(text)
+                for plugin, name in [*identities(text), *table_identities(text)]
                 if plugin in skills and name not in skills[plugin]
             }
         )
@@ -87,6 +87,15 @@ def skill_rows(text: str) -> Iterator[str]:
             yield cell
 
 
+def table_identities(text: str) -> list[tuple[str, str]]:
+    """Every `plugin:skill` a skills table lists, whatever its link points to."""
+    return [
+        identity
+        for cell in skill_rows(text)
+        for identity in identities(LINK.sub(r"\1", cell))
+    ]
+
+
 def readme_problems(readme: Path, published: Mapping[str, Iterable[str]]) -> list[str]:
     """Each skill missing from a README's skills table that lists its plugin."""
     if not readme.is_file():
@@ -95,11 +104,7 @@ def readme_problems(readme: Path, published: Mapping[str, Iterable[str]]) -> lis
         text = readme.read_text(encoding="utf-8")
     except UnicodeDecodeError:
         return [f"{readme}: save it as UTF-8"]
-    listed = {
-        identity
-        for cell in skill_rows(text)
-        for identity in identities(LINK.sub(r"\1", cell))
-    }
+    listed = set(table_identities(text))
     tabled = {plugin for plugin, _ in listed}
     return [
         f"{readme}: add a table row for {plugin}:{name}"
