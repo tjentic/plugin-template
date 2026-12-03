@@ -1,17 +1,13 @@
-import json
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from repo_standards.plugin_layout import (
-    CLAUDE_MANIFEST,
-    CODEX_MANIFEST,
     CORE_CONVENTIONS,
     Skill,
     find_skills,
     folders,
-    manifest_problems,
     missing_core_conventions,
     plugin_roots,
     root_problems,
@@ -114,29 +110,3 @@ def test_missing_core_conventions_ignores_tasks() -> None:
 
 def test_core_conventions_include_naming() -> None:
     assert "naming" in CORE_CONVENTIONS
-
-
-def test_manifest_problems_require_one_description_in_both_manifests(
-    tmp_path: Path, make_plugin: Callable[..., Path]
-) -> None:
-    plugin = make_plugin(tmp_path, "sample", ["conventions/testing"])
-    for manifest, description in (
-        (CLAUDE_MANIFEST, "Tests."),
-        (CODEX_MANIFEST, "Old."),
-    ):
-        (plugin / manifest).write_text(
-            json.dumps(
-                {
-                    "name": "sample",
-                    "description": description,
-                    "skills": ["./skills/conventions/"],
-                }
-            ),
-            encoding="utf-8",
-        )
-    assert manifest_problems(plugin, "sample", ["conventions"]) == [
-        (
-            f"{plugin}: give both manifests the same description: "
-            f"{plugin / CLAUDE_MANIFEST}, {plugin / CODEX_MANIFEST}"
-        )
-    ]

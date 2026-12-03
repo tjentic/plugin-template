@@ -7,16 +7,17 @@ description: Use when naming or renaming a skill or a plugin, or reviewing one's
 
 Owns how a skill or plugin is named.
 
-- Name a skill with one plain, generic word for what it covers, such as `migrations` or `naming`. Use a hyphenated name only when the plugin has two skills that one word can't tell apart, such as `code-style` beside `code-excerpts`.
+- Name a skill with one plain word for what it covers, such as `migrations` or `naming`. Hyphenate only when one word can't say what the skill covers or can't tell it from a sibling, such as `plugin-scope`, or `code-style` beside `code-excerpts`.
 - Name a plugin by its subject, a single word where one covers it. The plugin manifest's `name` is the namespace; leave it out of each skill name.
 - A rename follows [template:update-skill](../../tasks/update-skill/SKILL.md).
 
 ```text
 personal:migrations, not personal:migration-baselines.
 personal:replacements, not personal:one-cutover.
+template:plugin-scope, not template:scope.
 rust:code-style beside rust:code-excerpts, because `code` alone can't tell them apart.
 ```
 
 ## Check
 
-Check that each skill name is one plain word, or a hyphenated name only beside a sibling that one word can't tell from it, and that the plugin name is the subject's plain word.
+Check that each skill name is one plain word, or hyphenated only where one word can't say what it covers or tell it from a sibling, and that the plugin name is the subject's plain word.

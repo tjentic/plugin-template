@@ -82,17 +82,8 @@ def catalog(published_marketplace: Path) -> Catalog:
     return Catalog.read(published_marketplace / "plugins.toml")
 
 
-def write_skill_text(name: str, body: str = "", extra: str = "") -> str:
-    """A `SKILL.md` as `template:new-skill` writes it, with `body` among its rules."""
-    return (
-        f"---\nname: {name}\ndescription: Use for {name}.\n{extra}---\n\n"
-        f"# {name}\n\nOwns {name}.\n\n{body}\n\n## Check\n\nCheck {name}.\n"
-    )
-
-
-def apply_template(root: Path, *plugins: str) -> None:
-    """Select the template, and `plugins`, in both clients' settings, as a publisher does."""
-    update(root, None, ["template", *plugins], apply=True)
+def skill_text(name: str, body: str = "Use it.", extra: str = "") -> str:
+    return f"---\nname: {name}\ndescription: Use for {name}.\n{extra}---\n\n{body}\n"
 
 
 @pytest.fixture
@@ -119,21 +110,17 @@ def make_plugin() -> Callable[..., Path]:
         for skill in skills:
             path = plugin / "skills" / skill
             path.mkdir(parents=True, exist_ok=True)
-            (path / "SKILL.md").write_text(
-                write_skill_text(path.name), encoding="utf-8"
-            )
+            (path / "SKILL.md").write_text(skill_text(path.name), encoding="utf-8")
         return plugin
 
     return write
 
 
 @pytest.fixture
-def skill_text() -> Callable[..., str]:
-    """Build a `SKILL.md` as `template:new-skill` writes it."""
-    return write_skill_text
-
-
-@pytest.fixture
 def select_template() -> Callable[..., None]:
     """Select the template, and any other plugins, in a repository's settings."""
-    return apply_template
+
+    def select(root: Path, *plugins: str) -> None:
+        update(root, None, ["template", *plugins], apply=True)
+
+    return select
