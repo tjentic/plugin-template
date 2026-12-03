@@ -6,10 +6,10 @@ description: Change, move, rename or remove a skill in a TJentic plugin while ke
 # Update a skill
 
 1. **Read the plugin's purpose** in its README, and the whole skill.
-2. **Place each changed rule.** Apply [template:plugin-scope](../../conventions/plugin-scope/SKILL.md) to every rule the change adds or rewrites. A rule that holds in only some of the settings the plugin loads in goes to that setting's plugin, and this skill links to nothing setting-specific.
-3. **Keep one home.** Search every publisher for the rule's subject. Change the skill that owns it, and make the others link to it instead of repeating it.
+2. **Place each changed rule** by [template:plugin-scope](../../conventions/plugin-scope/SKILL.md): a rule that holds in only some of the settings the plugin loads in goes to that setting's plugin, and the skill links to nothing setting-specific.
+3. **Keep one home.** Search every publisher for the rule's subject, change the skill that owns it, and make the others link to it.
 4. **Write the change** as [template:writing](../../conventions/writing/SKILL.md) says, and update the skill's Check and its examples to match.
-5. **Move, rename or remove in one cutover.** Update the README table, both manifests if a folder changes, every skill and publisher that names it, and the marketplace's `dependencies` when a rule moves to another plugin. Name a renamed skill as [template:naming](../../conventions/naming/SKILL.md) says. Leave no alias. Find every caller with `git grep` across the publishers before you open the pull request.
+5. **Move, rename or remove in one cutover.** Update the README table, both manifests if a folder changes, every skill and publisher that names it, and the marketplace's `dependencies` when a rule moves to another plugin. Name a renamed skill as [template:naming](../../conventions/naming/SKILL.md) says, and replace the old name outright. Find every caller with `git grep` across the publishers before opening the pull request.
 6. **Check it** as [template:new-skill](../new-skill/SKILL.md) says.
 
 ## Check
