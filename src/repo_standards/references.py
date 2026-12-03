@@ -10,7 +10,7 @@ from pathlib import Path
 
 from marketplace.catalog import ORGANIZATION
 
-from repo_standards.skill_text import HIDDEN, SOURCE, blank
+from repo_standards.skill_text import SOURCE, blank, hide
 
 NAME = r"/?([a-z][a-z0-9-]*):([a-z][a-z0-9]*(?:-[a-z0-9]+)*)"
 IDENTITY = re.compile(rf"(?<![\w@/.:-]){NAME}(?![\w-])")
@@ -37,7 +37,7 @@ def identities(text: str) -> list[tuple[str, str]]:
 
     Code, comments, sources and links to other projects are skipped.
     """
-    current = CODE_SPAN.sub(code_outside_names, blank(text, HIDDEN))
+    current = CODE_SPAN.sub(code_outside_names, hide(text))
     for pattern in (SOURCE, EXTERNAL_LINK):
         current = blank(current, pattern)
     return [(match[1], match[2]) for match in IDENTITY.finditer(current)]
@@ -91,7 +91,7 @@ def table_identities(text: str) -> list[tuple[str, str]]:
     """Every `plugin:skill` a skills table lists, whatever its link points to."""
     return [
         identity
-        for cell in skill_rows(text)
+        for cell in skill_rows(hide(text))
         for identity in identities(LINK.sub(r"\1", cell))
     ]
 

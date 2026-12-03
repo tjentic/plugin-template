@@ -14,17 +14,19 @@ from repo_standards.plugin_layout import Skill
 # still checked.
 FENCE_SOURCE = r"""
     ^[ \t]* (?:(?:[-*+]|\d+[.)])[ \t]+)?
-    (?: (`{3,}+) (?![^\n]*`) .*? ^[ \t]* \1 `* [ \t]*$
-      | (~{3,}+) .*? ^[ \t]* \2 ~* [ \t]*$ )
+    (?: (?P<ticks>`{3,}+) (?![^\n]*`) .*? ^[ \t]* (?P=ticks) `* [ \t]*$
+      | (?P<tildes>~{3,}+) .*? ^[ \t]* (?P=tildes) ~* [ \t]*$ )
 """
 FENCE = re.compile(FENCE_SOURCE, re.MULTILINE | re.DOTALL | re.VERBOSE)
-# Code blocks and HTML comments, whichever opens first, which hold no rule text.
+# Code blocks and HTML comments, whichever opens first, hold no rule text. Inline
+# code is matched too, so a `<!--` written as code opens no comment, but is kept.
 HIDDEN = re.compile(
-    rf"<!--.*?-->|{FENCE_SOURCE}", re.MULTILINE | re.DOTALL | re.VERBOSE
+    rf"(?P<span>`[^`\n]+`)|<!--.*?-->|{FENCE_SOURCE}",
+    re.MULTILINE | re.DOTALL | re.VERBOSE,
 )
 # A source runs to the end of its sentence, table cell, paragraph or list item.
 SOURCE = re.compile(
-    r"\bSources?:.*?(?=(?<!\.[a-z])\.\s+\S|\||\n[ \t]*\n"
+    r"\bSources?:.*?(?=(?<!\.[a-z])(?<!\b[A-Z])(?<!\b(?:Dr|Mr|Ms))\.\s+\S|\||\n[ \t]*\n"
     r"|\n[ \t]*(?:[-*+#>]|\d+\.)|\Z)",
     re.DOTALL,
 )
@@ -32,7 +34,9 @@ SOURCE = re.compile(
 HARNESS = re.compile(r"\bTJ(?:entic)?\b|`tj[ `]|\btj [a-z]")
 SECTION = re.compile(r"^ {0,3}## (.*?)(?:[ \t]+#+)?[ \t]*$", re.MULTILINE)
 SETEXT = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
-WHEN = re.compile(r"^Use\b|\b(?:when|whenever|before|after|once)\b", re.IGNORECASE)
+WHEN = re.compile(
+    r"(?:^|[.;]\s+)Use\b|\b(?:when|whenever|before|after|once)\b", re.IGNORECASE
+)
 
 # The plugins whose purpose is one setting, as `template:plugin-scope` defines them.
 # Every other plugin is generic: it loads wherever a project selects it.
@@ -44,12 +48,20 @@ def blank(text: str, pattern: re.Pattern[str]) -> str:
     return pattern.sub(lambda match: re.sub(r"[^\n]", " ", match[0]), text)
 
 
+def hide(text: str) -> str:
+    """Blank code blocks and HTML comments, keeping inline code and line numbers."""
+    return HIDDEN.sub(
+        lambda match: match[0] if match["span"] else re.sub(r"[^\n]", " ", match[0]),
+        text,
+    )
+
+
 def harness_mentions(text: str) -> list[int]:
     """Line numbers where rule text names TJentic, TJ Agents or `tj`.
 
     Code blocks, HTML comments and `Source:` citations are not rule text.
     """
-    rules = blank(blank(text, HIDDEN), SOURCE)
+    rules = blank(hide(text), SOURCE)
     return sorted(
         {rules.count("\n", 0, match.start()) + 1 for match in HARNESS.finditer(rules)}
     )
@@ -57,14 +69,14 @@ def harness_mentions(text: str) -> list[int]:
 
 def ends_with_check(body: str) -> bool:
     """Whether the last section of a skill's instructions is `## Check`."""
-    sections = SECTION.findall(blank(body, HIDDEN))
+    sections = SECTION.findall(hide(body))
     return bool(sections) and sections[-1] == "Check"
 
 
 def opening(body: str) -> str:
     """The first line of the first paragraph that isn't a heading, ATX or setext."""
     paragraph: list[str] = []
-    for line in blank(body, HIDDEN).splitlines():
+    for line in hide(body).splitlines():
         text = line.strip()
         if SETEXT.fullmatch(line):
             paragraph = []  # the open paragraph was a title, or this is a rule

@@ -116,3 +116,13 @@ def test_stale_references_flag_a_skills_table_row_linking_elsewhere(
     assert stale_references([readme], PUBLISHED) == [
         f"{readme}: dev:gone is not a published skill; name its replacement"
     ]
+
+
+def test_stale_references_skip_a_skills_table_shown_as_code(tmp_path: Path) -> None:
+    page = tmp_path / "SKILL.md"
+    page.write_text(
+        "```markdown\n| Skill | Covers |\n| --- | --- |\n| `dev:example` | x |\n```\n"
+        "<!--\n| Skill | Covers |\n| --- | --- |\n| `dev:example` | x |\n-->\n",
+        encoding="utf-8",
+    )
+    assert stale_references([page], PUBLISHED) == []
