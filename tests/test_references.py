@@ -91,17 +91,20 @@ def test_readme_problems_report_a_readme_that_is_not_utf8(tmp_path: Path) -> Non
     assert readme_problems(readme, PUBLISHED) == [f"{readme}: save it as UTF-8"]
 
 
-def test_readme_problems_count_a_row_whose_name_links_elsewhere(
+def test_readme_problems_skip_a_row_linking_to_another_project(
     tmp_path: Path,
 ) -> None:
     readme = tmp_path / "README.md"
     readme.write_text(
-        "| Skill | Covers |\n| --- | --- |\n"
-        "| [`dev:review`](https://github.com/other/x) | Review |\n"
-        "| `dev:branching` | Branches |\n",
+        "| Skill | Covers |\n| --- | --- |\n| `dev:review` | Review |\n\n"
+        "| Skill | Replaced by |\n| --- | --- |\n"
+        "| [`dev:branching`](https://github.com/tj-agents/dev/x.md) | `dev:review` |\n"
+        "| [`design:old`](https://github.com/tj-agents/design/x.md) | `dev:review` |\n",
         encoding="utf-8",
     )
-    assert readme_problems(readme, PUBLISHED) == []
+    assert readme_problems(readme, PUBLISHED) == [
+        f"{readme}: add a table row for dev:branching"
+    ]
 
 
 def test_stale_references_skip_a_row_naming_another_projects_skill(

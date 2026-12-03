@@ -8,34 +8,41 @@ import re
 
 from repo_standards.plugin_layout import Skill
 
-# A fenced code block, closed by a fence at least as long as its opener. It may sit
-# indented in a list or open on a list item's first line, and a backtick opener's
-# line holds no other backtick. An unclosed fence matches nothing, so its text is
-# still checked.
+# A fenced code block, closed by a fence at least as long as its opener, and a
+# backtick opener's line holds no other backtick. One opened on a list item's
+# first line ends at an indented closer before the item's text runs out. An
+# unclosed fence matches nothing, so its text is still checked.
 FENCE_SOURCE = r"""
-    ^[ \t]* (?:(?:[-*+]|\d+[.)])[ \t]+)?
+    ^[ \t]*
     (?: (?P<ticks>`{3,}+) (?![^\n]*`) .*? ^[ \t]* (?P=ticks) `* [ \t]*$
-      | (?P<tildes>~{3,}+) .*? ^[ \t]* (?P=tildes) ~* [ \t]*$ )
+      | (?P<tildes>~{3,}+) .*? ^[ \t]* (?P=tildes) ~* [ \t]*$
+      | (?:[-*+]|\d+[.)]) [ \t]+ (?P<item>`{3,}+(?![^\n]*`)|~{3,}+) [^\n]*
+        (?:\n(?:[ \t]+[^\n]*)?)*? \n[ \t]+ (?P=item) [`~]* [ \t]*$ )
 """
 FENCE = re.compile(FENCE_SOURCE, re.MULTILINE | re.DOTALL | re.VERBOSE)
-# Code blocks and HTML comments, whichever opens first, hold no rule text. Inline
-# code is matched too, so a `<!--` written as code opens no comment, but is kept.
+# Code blocks and HTML comments, whichever opens first, hold no rule text. A
+# comment runs on past a blank line only from the start of a line, as Markdown
+# reads it. Inline code, a backtick run closed by one as long, is matched too, so
+# a `<!--` written as code opens no comment, but is kept.
 HIDDEN = re.compile(
-    rf"(?P<span>`[^`\n]+`)|<!--.*?-->|{FENCE_SOURCE}",
+    rf"""(?P<span>(?<!`)(?P<run>`++)[^\n]+?(?<!`)(?P=run)(?!`))
+       | ^[ ]{{0,3}}<!--.*?--> | <!--(?:(?!\n[ \t]*\n).)*?--> | {FENCE_SOURCE}""",
     re.MULTILINE | re.DOTALL | re.VERBOSE,
 )
 # A source runs to the end of its sentence, table cell, paragraph or list item.
 SOURCE = re.compile(
     r"\bSources?:.*?(?=(?<!\.[a-z])(?<!\b(?:Dr|Mr|Ms))\.\s+\S|\||\n[ \t]*\n"
-    r"|\n[ \t]*(?:[-*+>]|#{1,6}|\d+\.)[ \t]|\Z)",
+    r"|\n[ \t]*(?:(?:[-*+]|#{1,6}|\d+\.)[ \t]|>)|\Z)",
     re.DOTALL,
 )
 # TJentic, its predecessor TJ Agents and its `tj` command; a source may cite them.
 HARNESS = re.compile(r"\bTJ(?:entic)?\b|`tj[ `]|\btj [a-z]")
 SECTION = re.compile(r"^## (.*?)(?:[ \t]+#+)?[ \t]*$", re.MULTILINE)
 SETEXT = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
+# `Use` after a line start or punctuation, or a word that says when.
 WHEN = re.compile(
-    r"(?:^|[.;]\s+)Use\b|\b(?:when|whenever|before|after|once)\b", re.IGNORECASE
+    r"(?:^|[^\w\s])[ \t]*use\b|\b(?:when|whenever|before|after|once)\b",
+    re.IGNORECASE | re.MULTILINE,
 )
 
 # The plugins whose purpose is one setting, as `template:plugin-scope` defines them.

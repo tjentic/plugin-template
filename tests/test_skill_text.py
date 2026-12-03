@@ -99,6 +99,13 @@ def test_text_problems_leave_a_task_free_to_open_its_own_way() -> None:
         ("| a | Source: Tommy |\n| b | run `tj review` |", [2]),
         ("The tjentic marketplace lists it.", []),
         ("Use TJX_HOME and mTJ.", []),
+        ("- Keep it. Source: Tommy\n>TJ quoted\n", [2]),
+        (
+            "Use `` ` `` for code and `<!--` to open.\n\nTJ runs it.\n\nClose `-->`.",
+            [3],
+        ),
+        ("Write <!-- in HTML.\n\nTJ runs it.\n\nThen -->.", [3]),
+        ("- ```sh\n  run\n\nTJ runs it.\n\n```sh\nx\n```\n", [4]),
     ],
 )
 def test_harness_mentions_find_rule_text_naming_tjentic(
@@ -137,6 +144,12 @@ def test_text_warnings_ask_a_task_for_a_check() -> None:
         ("Rename a skill while keeping its links.", True),
         ("Run after every merge to prune branches.", False),
         ("Reference for the script API. Use it for resume and gotchas.", False),
+        ("Pick a lane (use for delegation).", False),
+        ("Python errors: use for raising and catching.", False),
+        ("Reference — use it for resume.", False),
+        ("Covers X, use it for Y.", False),
+        ("Commit messages\nUse for every commit.", False),
+        ("Covers the use of fixtures.", True),
     ],
 )
 def test_text_warnings_ask_the_description_when_the_skill_applies(
@@ -155,6 +168,8 @@ def test_text_warnings_ask_the_description_when_the_skill_applies(
         "# Testing\n\nOwns tests.\n\n- ```sh\n  run it\n  ```\n\n## Check\n\nok\n",
         "# Testing\n\nOwns tests.\n\n<!--\n```\n-->\n\n## Check\n\nok\n",
         "# Testing\n\nOwns tests.\n\n- Open with `<!--`.\n\n## Check\n\n- Close `-->`.\n",
+        "# T\n\nOwns tests.\n\nWrite <!-- in HTML.\n\n## Check\n\nClose with -->.\n",
+        "# T\n\nOwns x.\n\n- ```sh\n  run\n\n## Check\n\n```sh\nx\n```\n",
     ],
 )
 def test_text_problems_find_a_check_after_indent_or_inline_code(body: str) -> None:

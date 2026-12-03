@@ -21,8 +21,6 @@ CODE_SPAN = re.compile(r"`[^`\n]+`")
 EXTERNAL_LINK = re.compile(
     rf"\[[^\]]*\]\(<?https?://(?!github\.com/{ORGANIZATION}/)[^)]*\)"
 )
-# A Markdown link, replaced by its text where only the text matters.
-LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 # Designs record decisions, including the names they replaced.
 RECORDS = "designs"
 
@@ -88,11 +86,9 @@ def skill_rows(text: str) -> Iterator[str]:
 
 
 def table_identities(text: str) -> list[tuple[str, str]]:
-    """Every `plugin:skill` a skills table lists, whatever its link points to."""
+    """Every `plugin:skill` a skills table lists, outside code and comments."""
     return [
-        identity
-        for cell in skill_rows(hide(text))
-        for identity in identities(LINK.sub(r"\1", cell))
+        identity for cell in skill_rows(hide(text)) for identity in identities(cell)
     ]
 
 
