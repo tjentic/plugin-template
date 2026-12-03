@@ -25,6 +25,7 @@ CHECKED = "# Testing\n\nOwns tests.\n\n## Check\n\nCheck the tests.\n"
         ("# Testing\n\n<!-- note -->\n  ## Agreed\nOwns tests.\n", "Owns tests."),
         ("Testing\n=======\n\nOwns tests.\n", "Owns tests."),
         ("Testing\n-------\n\nOwns tests.\n", "Owns tests."),
+        ("Testing\nmore\n=======\n\nOwns tests.\n", "Owns tests."),
     ],
 )
 def test_opening_is_the_first_text_after_the_title(body: str, expected: str) -> None:
@@ -81,6 +82,9 @@ def test_text_problems_leave_a_task_free_to_open_its_own_way() -> None:
         ("```sh\ntj review\n```", []),
         ("````md\n```\nTJ inside\n", []),
         ("Rules.\n\n```sh\ntj review\n", []),
+        ("```x``` is inline.\nRun `tj review`.", [2]),
+        ("    ```\nTJ\n", [2]),
+        ("<!-- moved from TJ Agents -->\nKeep it.", []),
         ("Keep X (Source: Tommy). Then run `tj review` after.", [1]),
         ("- Keep it. Source: Tommy, e.g. TJ said so.", []),
         ("Source: Tommy, 2026-12-01. `tj handoff` refuses it.", [1]),
@@ -125,6 +129,7 @@ def test_text_warnings_ask_a_task_for_a_check() -> None:
         ("Choose a lane before delegating work.", False),
         ("Review a documentation change in one pass.", True),
         ("Rename a skill while keeping its links.", True),
+        ("Run after every merge to prune branches.", False),
     ],
 )
 def test_text_warnings_ask_the_description_when_the_skill_applies(
@@ -134,6 +139,17 @@ def test_text_warnings_ask_the_description_when_the_skill_applies(
     assert warnings == (
         ["SKILL.md: say in the description when to use the skill"] if warned else []
     )
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "# Testing\n\nOwns tests.\n\n  ## Check\n\nok\n",
+        "# Testing\n\nOwns tests.\n\n```a``` inline\n\n## Check\n\nok\n",
+    ],
+)
+def test_text_problems_find_a_check_after_indent_or_inline_code(body: str) -> None:
+    assert text_problems(CONVENTION, body, body, "python") == []
 
 
 def test_text_problems_accept_a_check_with_closing_hashes() -> None:

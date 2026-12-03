@@ -8,12 +8,19 @@ import re
 
 from repo_standards.plugin_layout import Skill
 
-# A fenced code block, indented or not, closed by a fence at least as long as its
-# opener or, unclosed, running to the end of the text.
+# A fenced code block, closed by a fence at least as long as its opener. A closed
+# block may sit indented in a list; an unclosed one, indented at most three spaces,
+# runs to the end of the text. A backtick opener's line holds no other backtick.
 FENCE = re.compile(
-    r"^[ \t]*(?:(`{3,}+).*?(?:^[ \t]*\1`*[ \t]*$|\Z)"
-    r"|(~{3,}+).*?(?:^[ \t]*\2~*[ \t]*$|\Z))",
-    re.MULTILINE | re.DOTALL,
+    r"""
+    ^(?:
+        [ \t]* (`{3,}+) (?![^\n]*`) .*? ^[ \t]* \1 `* [ \t]*$
+      | [ \t]* (~{3,}+) .*? ^[ \t]* \2 ~* [ \t]*$
+      | [ ]{0,3} `{3,}+ (?![^\n]*`) .*\Z
+      | [ ]{0,3} ~{3,}+ .*\Z
+    )
+    """,
+    re.MULTILINE | re.DOTALL | re.VERBOSE,
 )
 # A source runs to the end of its sentence, table cell, paragraph or list item.
 SOURCE = re.compile(
@@ -24,9 +31,9 @@ SOURCE = re.compile(
 # TJentic, its predecessor TJ Agents and its `tj` command; a source may cite them.
 HARNESS = re.compile(r"\bTJ(?:entic)?\b|`tj[ `]|\btj [a-z]")
 COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
-SECTION = re.compile(r"^## (.*?)(?:[ \t]+#+)?[ \t]*$", re.MULTILINE)
+SECTION = re.compile(r"^ {0,3}## (.*?)(?:[ \t]+#+)?[ \t]*$", re.MULTILINE)
 SETEXT = re.compile(r"^[ \t]*(?:=+|-+)[ \t]*$")
-WHEN = re.compile(r"^Use\b|\b(?:when|whenever|before)\b", re.IGNORECASE)
+WHEN = re.compile(r"^Use\b|\b(?:when|whenever|before|after|once)\b", re.IGNORECASE)
 
 # The plugins whose purpose is one setting, as `template:plugin-scope` defines them.
 # Every other plugin is generic: it loads wherever a project selects it.
@@ -40,7 +47,7 @@ def blank(text: str, pattern: re.Pattern[str]) -> str:
 
 def harness_mentions(text: str) -> list[int]:
     """Line numbers where rule text names TJentic, outside code blocks and sources."""
-    rules = blank(blank(text, FENCE), SOURCE)
+    rules = blank(blank(blank(text, FENCE), COMMENT), SOURCE)
     return sorted(
         {rules.count("\n", 0, match.start()) + 1 for match in HARNESS.finditer(rules)}
     )
@@ -53,14 +60,17 @@ def ends_with_check(body: str) -> bool:
 
 
 def opening(body: str) -> str:
-    """The first line of text after the title, ATX or setext."""
-    lines = blank(blank(body, FENCE), COMMENT).splitlines()
-    for line, following in zip(lines, [*lines[1:], ""], strict=True):
+    """The first line of the first paragraph that isn't a heading, ATX or setext."""
+    paragraph: list[str] = []
+    for line in blank(blank(body, FENCE), COMMENT).splitlines():
         text = line.strip()
-        heading = text.startswith("#") or SETEXT.fullmatch(following)
-        if text and not heading and not SETEXT.fullmatch(line):
-            return text
-    return ""
+        if SETEXT.fullmatch(line):
+            paragraph = []
+        elif text and not text.startswith("#"):
+            paragraph.append(text)
+        elif paragraph:
+            return paragraph[0]
+    return paragraph[0] if paragraph else ""
 
 
 def text_problems(skill: Skill, text: str, body: str, plugin: str) -> list[str]:
