@@ -8,7 +8,7 @@ description: Use when naming or renaming a skill or a plugin, or reviewing one's
 Owns how a skill or plugin is named.
 
 - Name a skill with one plain, generic word for what it covers, such as `migrations` or `naming`. Use a hyphenated name only when the plugin has two skills that one word can't tell apart, such as `code-style` beside `code-excerpts`.
-- Name a plugin by its subject, a single word where one covers it. The plugin manifest's `name` is the namespace, so a skill name never repeats it.
+- Name a plugin by its subject, a single word where one covers it. The plugin manifest's `name` is the namespace; leave it out of each skill name.
 - A rename follows [template:update-skill](../../tasks/update-skill/SKILL.md).
 
 ```text
