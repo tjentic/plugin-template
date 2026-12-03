@@ -89,3 +89,16 @@ def test_readme_problems_report_a_readme_that_is_not_utf8(tmp_path: Path) -> Non
     readme = tmp_path / "README.md"
     readme.write_bytes(b"\xff\xfe| Skill |")
     assert readme_problems(readme, PUBLISHED) == [f"{readme}: save it as UTF-8"]
+
+
+def test_readme_problems_count_a_row_whose_name_links_elsewhere(
+    tmp_path: Path,
+) -> None:
+    readme = tmp_path / "README.md"
+    readme.write_text(
+        "| Skill | Covers |\n| --- | --- |\n"
+        "| [`dev:review`](https://github.com/other/x) | Review |\n"
+        "| `dev:branching` | Branches |\n",
+        encoding="utf-8",
+    )
+    assert readme_problems(readme, PUBLISHED) == []

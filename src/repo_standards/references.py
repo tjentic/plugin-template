@@ -21,6 +21,8 @@ CODE_SPAN = re.compile(r"`[^`\n]+`")
 EXTERNAL_LINK = re.compile(
     rf"\[[^\]]*\]\(<?https?://(?!github\.com/{ORGANIZATION}/)[^)]*\)"
 )
+# A Markdown link, replaced by its text where only the text matters.
+LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 # Designs record decisions, including the names they replaced.
 RECORDS = "designs"
 
@@ -93,7 +95,11 @@ def readme_problems(readme: Path, published: Mapping[str, Iterable[str]]) -> lis
         text = readme.read_text(encoding="utf-8")
     except UnicodeDecodeError:
         return [f"{readme}: save it as UTF-8"]
-    listed = {identity for cell in skill_rows(text) for identity in identities(cell)}
+    listed = {
+        identity
+        for cell in skill_rows(text)
+        for identity in identities(LINK.sub(r"\1", cell))
+    }
     tabled = {plugin for plugin, _ in listed}
     return [
         f"{readme}: add a table row for {plugin}:{name}"

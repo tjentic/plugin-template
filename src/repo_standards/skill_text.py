@@ -8,9 +8,11 @@ import re
 
 from repo_standards.plugin_layout import Skill
 
-# A fenced code block, indented or not, closed by a fence at least as long.
+# A fenced code block, indented or not, closed by a fence at least as long as its
+# opener or, unclosed, running to the end of the text.
 FENCE = re.compile(
-    r"^[ \t]*(?:(`{3,}).*?^[ \t]*\1`*|(~{3,}).*?^[ \t]*\2~*)[ \t]*$",
+    r"^[ \t]*(?:(`{3,}+).*?(?:^[ \t]*\1`*[ \t]*$|\Z)"
+    r"|(~{3,}+).*?(?:^[ \t]*\2~*[ \t]*$|\Z))",
     re.MULTILINE | re.DOTALL,
 )
 # A source runs to the end of its sentence, table cell, paragraph or list item.
@@ -19,11 +21,12 @@ SOURCE = re.compile(
     r"|\n[ \t]*(?:[-*+#>]|\d+\.)|\Z)",
     re.DOTALL,
 )
-# TJentic and its `tj` command. TJ Agents, its retired predecessor, may be cited.
-HARNESS = re.compile(r"\bTJ(?:entic)?\b(?!\s+Agents\b)|`tj[ `]|\btj [a-z]")
+# TJentic, its predecessor TJ Agents and its `tj` command; a source may cite them.
+HARNESS = re.compile(r"\bTJ(?:entic)?\b|`tj[ `]|\btj [a-z]")
 COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
-SECTION = re.compile(r"^## (.*?)[ \t]*$", re.MULTILINE)
-WHEN = re.compile(r"\b(?:use|when|whenever|before|after|while|once)\b", re.IGNORECASE)
+SECTION = re.compile(r"^## (.*?)(?:[ \t]+#+)?[ \t]*$", re.MULTILINE)
+SETEXT = re.compile(r"^[ \t]*(?:=+|-+)[ \t]*$")
+WHEN = re.compile(r"^Use\b|\b(?:when|whenever|before)\b", re.IGNORECASE)
 
 # The plugins whose purpose is one setting, as `template:plugin-scope` defines them.
 # Every other plugin is generic: it loads wherever a project selects it.
@@ -45,14 +48,17 @@ def harness_mentions(text: str) -> list[int]:
 
 def ends_with_check(body: str) -> bool:
     """Whether the last section of a skill's instructions is `## Check`."""
-    sections = SECTION.findall(blank(body, FENCE))
+    sections = SECTION.findall(blank(blank(body, FENCE), COMMENT))
     return bool(sections) and sections[-1] == "Check"
 
 
 def opening(body: str) -> str:
-    """The first line of text after the title."""
-    for line in blank(blank(body, FENCE), COMMENT).splitlines():
-        if (text := line.strip()) and not text.startswith("#"):
+    """The first line of text after the title, ATX or setext."""
+    lines = blank(blank(body, FENCE), COMMENT).splitlines()
+    for line, following in zip(lines, [*lines[1:], ""], strict=True):
+        text = line.strip()
+        heading = text.startswith("#") or SETEXT.fullmatch(following)
+        if text and not heading and not SETEXT.fullmatch(line):
             return text
     return ""
 

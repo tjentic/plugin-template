@@ -23,6 +23,8 @@ CHECKED = "# Testing\n\nOwns tests.\n\n## Check\n\nCheck the tests.\n"
         ("# Testing\n\n```text\nexample\n```\n\nOwns tests.\n", "Owns tests."),
         ("# Testing\n", ""),
         ("# Testing\n\n<!-- note -->\n  ## Agreed\nOwns tests.\n", "Owns tests."),
+        ("Testing\n=======\n\nOwns tests.\n", "Owns tests."),
+        ("Testing\n-------\n\nOwns tests.\n", "Owns tests."),
     ],
 )
 def test_opening_is_the_first_text_after_the_title(body: str, expected: str) -> None:
@@ -43,6 +45,7 @@ def test_text_problems_require_a_convention_to_open_with_owns() -> None:
         "# Testing\n\nOwns tests.\n\n### Check\n",
         "# Testing\n\nOwns tests.\n\n```markdown\n## Check\n```\n",
         "# Testing\n\nOwns tests.\n\n## Check\n\nCheck it.\n\n## Examples\n",
+        "# Testing\n\nOwns tests.\n<!--\n## Check\n-->\n",
     ],
 )
 def test_text_problems_require_a_convention_to_end_with_a_check(body: str) -> None:
@@ -73,9 +76,11 @@ def test_text_problems_leave_a_task_free_to_open_its_own_way() -> None:
         ("- Keep it. Source: Tommy; TJentic `AGENTS.md`.", []),
         ("- Keep it. Source: Tommy, 2026-11-30 (\n  'part of tjentic').", []),
         ("- Keep it. Source: Tommy.\n- Where TJentic runs, ask it.", [2]),
-        ("TJ Agents shipped this rule first.", []),
+        ("TJ Agents shipped this rule first.", [1]),
+        ("- Keep it. Source: TJ Agents\n  `cpp:style`.", []),
         ("```sh\ntj review\n```", []),
-        ("Keep the rule that TJ\nAgents shipped.", []),
+        ("````md\n```\nTJ inside\n", []),
+        ("Rules.\n\n```sh\ntj review\n", []),
         ("Keep X (Source: Tommy). Then run `tj review` after.", [1]),
         ("- Keep it. Source: Tommy, e.g. TJ said so.", []),
         ("Source: Tommy, 2026-12-01. `tj handoff` refuses it.", [1]),
@@ -119,6 +124,7 @@ def test_text_warnings_ask_a_task_for_a_check() -> None:
         ("Use to draft a reply.", False),
         ("Choose a lane before delegating work.", False),
         ("Review a documentation change in one pass.", True),
+        ("Rename a skill while keeping its links.", True),
     ],
 )
 def test_text_warnings_ask_the_description_when_the_skill_applies(
@@ -128,3 +134,8 @@ def test_text_warnings_ask_the_description_when_the_skill_applies(
     assert warnings == (
         ["SKILL.md: say in the description when to use the skill"] if warned else []
     )
+
+
+def test_text_problems_accept_a_check_with_closing_hashes() -> None:
+    body = "# Testing\n\nOwns tests.\n\n## Check ##\n\nCheck the tests.\n"
+    assert text_problems(CONVENTION, body, body, "python") == []
