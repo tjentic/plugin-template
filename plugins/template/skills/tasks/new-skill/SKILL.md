@@ -1,20 +1,25 @@
 ---
 name: new-skill
-description: Create a reusable skill in a TJentic plugin, choose its published name, and verify that Claude Code and Codex can load it.
+description: Use when creating a skill in a TJentic plugin, to choose its published name and verify that Claude Code and Codex can load it.
 ---
 
 # Create a skill
 
 1. **Find its home.** Start with the task the user wants to repeat, and look in the target plugin for a skill that already owns it; changing one is [template:update-skill](../update-skill/SKILL.md). Decide with [template:plugin-scope](../../conventions/plugin-scope/SKILL.md) whether it is a standard and which publisher and plugin own it, and check that each rule holds everywhere that plugin loads. A new plugin is [template:new-plugin](../new-plugin/SKILL.md). Write the skill's full invocation before creating files, such as `documentation:repository-readme`.
 2. **Name it** as [template:naming](../../conventions/naming/SKILL.md) says: the plugin manifest's `name` is the domain, the publisher's repository name without `-standards`, and the skill's `name` the task. Use that namespace in both host manifests and the marketplace, and keep Git repository URLs and language package names as they are. Give a member of a family a prefixed name, such as `errors-carriers`.
-3. **Place it.** A convention, a rule work follows, goes in `plugins/<plugin>/skills/conventions/<name>/SKILL.md` and opens with `Owns …`. A task, a procedure that needs judgement such as review or design, goes in `plugins/<plugin>/skills/tasks/<name>/SKILL.md`. List each folder the plugin uses in both `plugins/<plugin>/.claude-plugin/plugin.json` and `plugins/<plugin>/.codex-plugin/plugin.json`: `"skills": ["./skills/conventions/", "./skills/tasks/"]`. Give each plugin in a publisher its own folder under `plugins/`.
-4. **Write it.** The frontmatter holds `name`, equal to the folder, and a `description` of when the skill applies. Write the text as [template:writing](../../conventions/writing/SKILL.md) says. Give each convention its own skill, named by its subject, such as `rust:error-handling`, and write it there in full with its Check after it: that `SKILL.md` is the rule's only home, linking only sibling skills and files in its own folder. Ship a task's deterministic steps as `scripts/` beside its `SKILL.md`; anything that changes how the agent runs belongs in the harness.
+3. **Place it.** A convention, a rule work follows, goes in `plugins/<plugin>/skills/conventions/<name>/SKILL.md`, opens with `Owns …` and ends with `## Check`. A task, a procedure that needs judgement such as review or design, goes in `plugins/<plugin>/skills/tasks/<name>/SKILL.md`. List each folder the plugin uses in both `plugins/<plugin>/.claude-plugin/plugin.json` and `plugins/<plugin>/.codex-plugin/plugin.json`: `"skills": ["./skills/conventions/", "./skills/tasks/"]`. Give each plugin in a publisher its own folder under `plugins/`.
+4. **Write it.** The frontmatter holds `name`, equal to the folder, and a `description` of when the skill applies. Write the text as [template:writing](../../conventions/writing/SKILL.md) says. Give each convention its own skill, named by its subject, such as `rust:error-handling`, and write it there in full with its Check after it: that `SKILL.md` is the rule's only home, linking only sibling skills and files in its own folder. Ship a task's deterministic steps as `scripts/` beside its `SKILL.md`; anything that changes how the agent runs belongs in the harness. End every skill with a `## Check`, and give it a row in the README's skills table when the README has one.
 5. **Cover a language.** A language repository publishes a convention for each of code-style, naming, project-layout, domain-design, error-handling, testing, toolchain and dependency-selection; the checker warns about each one missing.
-6. **Select the repository's standards** for its implementation with the template's command, run from the template root five folders above this skill. Check that a fresh contributor session receives a selected convention and that an unrelated consumer keeps its own plugin selections.
+6. **Select the repository's standards** for its implementation, and `template` itself, with the template's command, run from the template root five folders above this skill. Check that a fresh contributor session receives a selected convention and that an unrelated consumer keeps its own plugin selections.
 
    ```sh
    uv run --isolated --locked --project "$template_root" repo-standards apply "$repo" --workflow
+   uv run --isolated --locked --project "$template_root" repo-standards apply "$repo" --select template
    ```
 
 7. **Add CI.** A new plugin repository installs the [consumer CI workflow](assets/check-plugin.yml) in `.github/workflows/`. One that already checks its plugin keeps its workflow and updates the pinned action.
-8. **Check it.** Run the [package checker](scripts/check_skills.py) against the target with this template's locked uv project; it enforces the layout, frontmatter, names, manifests and one-home links. Install the candidate in a disposable consumer, find its qualified name in Codex's skill picker and Claude Code's slash commands, then invoke it and check that the host receives its body. For a renamed skill, update installation examples and check an unselected consumer.
+8. **Check it.** Run the [package checker](scripts/check_skills.py) against the target with this template's locked uv project; it enforces the layout, frontmatter, names, manifests, one-home links, `Owns …` and `## Check`, the README table, the `template` selection, and no harness names in a generic plugin. Install the candidate in a disposable consumer, find its qualified name in Codex's skill picker and Claude Code's slash commands, then invoke it and check that the host receives its body. For a renamed skill, update installation examples and check an unselected consumer.
+
+## Check
+
+Check that the package checker passes, that the description says when the skill applies, and that a fresh session in both hosts lists and loads it.
