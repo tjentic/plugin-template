@@ -31,7 +31,7 @@ HIDDEN = re.compile(
 )
 # A source runs to the end of its sentence, table cell, paragraph or list item.
 SOURCE = re.compile(
-    r"\bSources?:.*?(?=(?<!\.[a-z])(?<!\b(?:Dr|Mr|Ms|cf|vs|No|eg|ie))(?<!\betc)\.\s+\S|\||\n[ \t]*\n"
+    r"\bSources?:.*?(?=(?<!\.[a-z])(?<!\b(?:Dr|Mr|Ms|cf|vs))\.\s+\S|\||\n[ \t]*\n"
     r"|\n[ \t]*(?:[-*+>]|(?:#{1,6}|\d+\.)[ \t])|\Z)",
     re.DOTALL,
 )
@@ -86,7 +86,11 @@ def opening(body: str) -> str:
     paragraph: list[str] = []
     for line in blank(hide(body), COMMENT).splitlines():
         text = line.strip()
-        if SETEXT.fullmatch(line) and paragraph and not BLOCK.match(paragraph[-1]):
+        if (
+            SETEXT.fullmatch(line)
+            and paragraph
+            and not any(map(BLOCK.match, paragraph))
+        ):
             paragraph = []  # the open paragraph was a title
         elif text and not text.startswith("#") and not SETEXT.fullmatch(line):
             paragraph.append(text)
