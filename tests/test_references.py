@@ -89,3 +89,53 @@ def test_readme_problems_report_a_readme_that_is_not_utf8(tmp_path: Path) -> Non
     readme = tmp_path / "README.md"
     readme.write_bytes(b"\xff\xfe| Skill |")
     assert readme_problems(readme, PUBLISHED) == [f"{readme}: save it as UTF-8"]
+
+
+def test_readme_problems_skip_a_row_linking_to_another_project(
+    tmp_path: Path,
+) -> None:
+    readme = tmp_path / "README.md"
+    readme.write_text(
+        "| Skill | Covers |\n| --- | --- |\n| `dev:review` | Review |\n\n"
+        "| Skill | Replaced by |\n| --- | --- |\n"
+        "| [`dev:branching`](https://github.com/tj-agents/dev/x.md) | `dev:review` |\n"
+        "| [`design:old`](https://github.com/tj-agents/design/x.md) | `dev:review` |\n",
+        encoding="utf-8",
+    )
+    assert readme_problems(readme, PUBLISHED) == [
+        f"{readme}: add a table row for dev:branching"
+    ]
+
+
+def test_stale_references_skip_a_row_naming_another_projects_skill(
+    tmp_path: Path,
+) -> None:
+    readme = tmp_path / "README.md"
+    readme.write_text(
+        "| Skill | Replaced by |\n| --- | --- |\n"
+        "| [`dev:old`](https://github.com/tj-agents/dev/x.md) | `dev:review` |\n",
+        encoding="utf-8",
+    )
+    assert stale_references([readme], PUBLISHED) == []
+
+
+def test_stale_references_skip_a_skills_table_shown_as_code(tmp_path: Path) -> None:
+    page = tmp_path / "SKILL.md"
+    page.write_text(
+        "```markdown\n| Skill | Covers |\n| --- | --- |\n| `dev:example` | x |\n```\n"
+        "<!--\n| Skill | Covers |\n| --- | --- |\n| `dev:example` | x |\n-->\n",
+        encoding="utf-8",
+    )
+    assert stale_references([page], PUBLISHED) == []
+
+
+def test_readme_problems_read_a_row_mentioning_a_comment_marker(
+    tmp_path: Path,
+) -> None:
+    readme = tmp_path / "README.md"
+    readme.write_text(
+        "| Skill | Covers |\n| --- | --- |\n| `dev:review` | Hides <!-- notes |\n"
+        "| `dev:branching` | Ends with --> |\n",
+        encoding="utf-8",
+    )
+    assert readme_problems(readme, PUBLISHED) == []

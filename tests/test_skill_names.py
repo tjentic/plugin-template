@@ -556,3 +556,12 @@ def test_check_warns_about_a_hyphenated_name_without_a_sibling(
             "sibling that one word can't tell apart"
         )
     ]
+
+
+def test_check_reports_a_file_that_is_not_utf8_once(
+    tmp_path: Path, make_plugin: Callable[..., Path], catalog: Catalog
+) -> None:
+    make_plugin(tmp_path, "sample", ["conventions/testing"])
+    readme = tmp_path / "README.md"
+    readme.write_bytes(b"caf\xe9\n")
+    assert failures(tmp_path, catalog) == [f"{readme}: save it as UTF-8"]

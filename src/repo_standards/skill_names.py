@@ -226,7 +226,8 @@ def check(root: Path, repository: str, catalog: Catalog) -> Report:
     ]
     findings.problems.extend(stale_references(markdown, published))
     if findings.problems:
-        raise PluginCheckError("\n".join(findings.problems))
+        # A file that isn't UTF-8 is met by more than one check; report it once.
+        raise PluginCheckError("\n".join(dict.fromkeys(findings.problems)))
     return Report(identities, findings.warnings)
 
 

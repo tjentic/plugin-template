@@ -159,10 +159,11 @@ reviewed commit. It checks every `plugins/<plugin>/`. The action fails for:
 - frontmatter with a field other than `name` and `description`, or a `name`
   that differs from its folder, repeats the namespace or appears twice in a
   plugin;
-- a convention that doesn't open with `Owns …` or has no `## Check` section;
-- a generic plugin whose rule text names TJentic, TJ or its `tj` command,
-  outside code blocks and `Source:` citations. Every plugin except `personal`,
-  `work`, `company` and `template` is generic;
+- a convention that doesn't open with `Owns …` or doesn't end with a `## Check`
+  section;
+- a generic plugin whose rule text names TJentic, TJ Agents, TJ or `tj`,
+  outside code blocks, HTML comment blocks and `Source:` citations. Every plugin
+  except `personal`, `work`, `company` and `template` is generic;
 - a README table of a plugin's skills that lacks a row for one of them, or
   Markdown outside `designs/` that names one of the repository's plugins with
   a skill it doesn't publish;
@@ -178,10 +179,11 @@ repository, so a broken link or a design page under `docs/` fails the check.
 
 It warns, without failing, when a language repository lacks a convention for
 code-style, naming, project-layout, domain-design, error-handling, testing,
-toolchain or dependency-selection, when a task has no `## Check`, when a
-description doesn't say when to use the skill, and when a hyphenated skill name
-shares no word with a sibling it must be told apart from. A repository counts as a language when the
-marketplace selects its main plugin from file names.
+toolchain or dependency-selection, when a task doesn't end with a `## Check`,
+when a description doesn't say when to use the skill, and when a hyphenated
+skill name shares no word with a sibling it must be told apart from. A
+repository counts as a language when the marketplace selects its main plugin
+from file names.
 [Consumer workflow](plugins/template/skills/tasks/new-skill/assets/check-plugin.yml)
 
 The action also checks the selected standards. Use the action input

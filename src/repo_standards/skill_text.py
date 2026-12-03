@@ -8,22 +8,43 @@ import re
 
 from repo_standards.plugin_layout import Skill
 
-# A fenced code block, indented or not, closed by a fence at least as long.
-FENCE = re.compile(
-    r"^[ \t]*(?:(`{3,}).*?^[ \t]*\1`*|(~{3,}).*?^[ \t]*\2~*)[ \t]*$",
-    re.MULTILINE | re.DOTALL,
+# A fenced code block, closed by a fence at least as long as its opener, and a
+# backtick opener's line holds no other backtick. One opened on a list item's
+# first line ends at a closer indented past its marker, before a line that isn't.
+# An unclosed fence matches nothing, so its text is still checked.
+FENCE_SOURCE = r"""
+    ^(?P<lead>[ \t]*)
+    (?: (?P<ticks>`{3,}+) (?![^\n]*`) .*? ^[ \t]* (?P=ticks) `* [ \t]*$
+      | (?P<tildes>~{3,}+) .*? ^[ \t]* (?P=tildes) ~* [ \t]*$
+      | (?:[-*+]|\d+[.)]) [ \t]+ (?P<item>`{3,}+(?![^\n]*`)|~{3,}+) [^\n]*
+        (?:\n (?:(?P=lead)[ \t][^\n]*)?)*? \n(?P=lead)[ \t]+ (?P=item) [`~]* [ \t]*$ )
+"""
+FENCE = re.compile(FENCE_SOURCE, re.MULTILINE | re.DOTALL | re.VERBOSE)
+# Code blocks and HTML comment blocks, whichever opens first, hold no rule text. A
+# comment block opens a line, as Markdown reads it; `<!--` in prose hides nothing.
+# Inline code, a backtick run closed by one as long, is matched too, so a fence
+# marker written as code opens no block, but is kept.
+HIDDEN = re.compile(
+    rf"""(?P<span>(?<!`)(?P<run>`++)[^\n]+?(?<!`)(?P=run)(?!`))
+       | ^[ ]{{0,3}}<!--(?:-?>|.*?-->) | {FENCE_SOURCE}""",
+    re.MULTILINE | re.DOTALL | re.VERBOSE,
 )
 # A source runs to the end of its sentence, table cell, paragraph or list item.
 SOURCE = re.compile(
-    r"\bSources?:.*?(?=(?<!\.[a-z])\.\s+\S|\||\n[ \t]*\n"
-    r"|\n[ \t]*(?:[-*+#>]|\d+\.)|\Z)",
+    r"\bSources?:.*?(?=(?<!\.[a-z])(?<!\b(?:Dr|Mr|Ms|cf|vs))\.\s+\S|\||\n[ \t]*\n"
+    r"|\n[ \t]*(?:[-*+>]|(?:#{1,6}|\d+\.)[ \t])|\Z)",
     re.DOTALL,
 )
-# TJentic and its `tj` command. TJ Agents, its retired predecessor, may be cited.
-HARNESS = re.compile(r"\bTJ(?:entic)?\b(?!\s+Agents\b)|`tj[ `]|\btj [a-z]")
-COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
-SECTION = re.compile(r"^## (.*?)[ \t]*$", re.MULTILINE)
-WHEN = re.compile(r"\b(?:use|when|whenever|before|after|while|once)\b", re.IGNORECASE)
+# TJentic, its predecessor TJ Agents and its `tj` command; a source may cite them.
+HARNESS = re.compile(r"\bTJ(?:entic)?\b|`tj[ `]|\btj [a-z]")
+SECTION = re.compile(r"^## (.*?)(?:[ \t]+#+)?[ \t]*$", re.MULTILINE)
+# Any HTML comment, which never holds a skill's opening line.
+COMMENT = re.compile(r"<!--(?:-?>|.*?-->)", re.DOTALL)
+SETEXT = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
+# A line that opens a list item, quote or table row, which no underline can make
+# a heading.
+BLOCK = re.compile(r"(?:[-*+>|]|\d+[.)])(?:[ \t]|$)|\|")
+WHEN = re.compile(r"\b(?:use|when|whenever|before|after|once)\b", re.IGNORECASE)
 
 # The plugins whose purpose is one setting, as `template:plugin-scope` defines them.
 # Every other plugin is generic: it loads wherever a project selects it.
@@ -35,9 +56,20 @@ def blank(text: str, pattern: re.Pattern[str]) -> str:
     return pattern.sub(lambda match: re.sub(r"[^\n]", " ", match[0]), text)
 
 
+def hide(text: str) -> str:
+    """Blank code blocks and HTML comments, keeping inline code and line numbers."""
+    return HIDDEN.sub(
+        lambda match: match[0] if match["span"] else re.sub(r"[^\n]", " ", match[0]),
+        text,
+    )
+
+
 def harness_mentions(text: str) -> list[int]:
-    """Line numbers where rule text names TJentic, outside code blocks and sources."""
-    rules = blank(blank(text, FENCE), SOURCE)
+    """Line numbers where rule text names TJentic, TJ Agents or `tj`.
+
+    Code blocks, HTML comments and `Source:` citations are not rule text.
+    """
+    rules = blank(hide(text), SOURCE)
     return sorted(
         {rules.count("\n", 0, match.start()) + 1 for match in HARNESS.finditer(rules)}
     )
@@ -45,16 +77,26 @@ def harness_mentions(text: str) -> list[int]:
 
 def ends_with_check(body: str) -> bool:
     """Whether the last section of a skill's instructions is `## Check`."""
-    sections = SECTION.findall(blank(body, FENCE))
+    sections = SECTION.findall(hide(body))
     return bool(sections) and sections[-1] == "Check"
 
 
 def opening(body: str) -> str:
-    """The first line of text after the title."""
-    for line in blank(blank(body, FENCE), COMMENT).splitlines():
-        if (text := line.strip()) and not text.startswith("#"):
-            return text
-    return ""
+    """The first line of the first paragraph that isn't a heading, ATX or setext."""
+    paragraph: list[str] = []
+    for line in blank(hide(body), COMMENT).splitlines():
+        text = line.strip()
+        if (
+            SETEXT.fullmatch(line)
+            and paragraph
+            and not any(map(BLOCK.match, paragraph))
+        ):
+            paragraph = []  # the open paragraph was a title
+        elif text and not text.startswith("#") and not SETEXT.fullmatch(line):
+            paragraph.append(text)
+        elif paragraph:
+            return paragraph[0]
+    return paragraph[0] if paragraph else ""
 
 
 def text_problems(skill: Skill, text: str, body: str, plugin: str) -> list[str]:
