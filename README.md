@@ -162,7 +162,7 @@ reviewed commit. It checks every `plugins/<plugin>/`. The action fails for:
 - a convention that doesn't open with `Owns …` or doesn't end with a `## Check`
   section;
 - a generic plugin whose rule text names TJentic, TJ Agents, TJ or `tj`,
-  outside code blocks, HTML comments and `Source:` citations. Every plugin
+  outside code blocks, HTML comment blocks and `Source:` citations. Every plugin
   except `personal`, `work`, `company` and `template` is generic;
 - a README table of a plugin's skills that lacks a row for one of them, or
   Markdown outside `designs/` that names one of the repository's plugins with

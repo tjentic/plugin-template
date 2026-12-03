@@ -10,15 +10,14 @@ from repo_standards.plugin_layout import Skill
 
 # A fenced code block, closed by a fence at least as long as its opener, and a
 # backtick opener's line holds no other backtick. One opened on a list item's
-# first line ends at an indented closer before the item's text or the list's
-# next item. An unclosed fence matches nothing, so its text is still checked.
+# first line ends at a closer indented past its marker, before a line that isn't.
+# An unclosed fence matches nothing, so its text is still checked.
 FENCE_SOURCE = r"""
-    ^[ \t]*
+    ^(?P<lead>[ \t]*)
     (?: (?P<ticks>`{3,}+) (?![^\n]*`) .*? ^[ \t]* (?P=ticks) `* [ \t]*$
       | (?P<tildes>~{3,}+) .*? ^[ \t]* (?P=tildes) ~* [ \t]*$
       | (?:[-*+]|\d+[.)]) [ \t]+ (?P<item>`{3,}+(?![^\n]*`)|~{3,}+) [^\n]*
-        (?:\n (?![ \t]*(?:[-*+]|\d+[.)])[ \t]) (?:[ \t][^\n]*)?)*?
-        \n[ \t]+ (?P=item) [`~]* [ \t]*$ )
+        (?:\n (?:(?P=lead)[ \t][^\n]*)?)*? \n(?P=lead)[ \t]+ (?P=item) [`~]* [ \t]*$ )
 """
 FENCE = re.compile(FENCE_SOURCE, re.MULTILINE | re.DOTALL | re.VERBOSE)
 # Code blocks and HTML comment blocks, whichever opens first, hold no rule text. A
@@ -32,7 +31,7 @@ HIDDEN = re.compile(
 )
 # A source runs to the end of its sentence, table cell, paragraph or list item.
 SOURCE = re.compile(
-    r"\bSources?:.*?(?=(?<!\.[a-z])(?<!\b(?:Dr|Mr|Ms))\.\s+\S|\||\n[ \t]*\n"
+    r"\bSources?:.*?(?=(?<!\.[a-z])(?<!\b(?:Dr|Mr|Ms|cf|vs|No|eg|ie))(?<!\betc)\.\s+\S|\||\n[ \t]*\n"
     r"|\n[ \t]*(?:[-*+>]|(?:#{1,6}|\d+\.)[ \t])|\Z)",
     re.DOTALL,
 )
@@ -42,6 +41,9 @@ SECTION = re.compile(r"^## (.*?)(?:[ \t]+#+)?[ \t]*$", re.MULTILINE)
 # Any HTML comment, which never holds a skill's opening line.
 COMMENT = re.compile(r"<!--(?:-?>|.*?-->)", re.DOTALL)
 SETEXT = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
+# A line that opens a list item, quote or table row, which no underline can make
+# a heading.
+BLOCK = re.compile(r"(?:[-*+>|]|\d+[.)])(?:[ \t]|$)|\|")
 WHEN = re.compile(r"\b(?:use|when|whenever|before|after|once)\b", re.IGNORECASE)
 
 # The plugins whose purpose is one setting, as `template:plugin-scope` defines them.
@@ -84,9 +86,9 @@ def opening(body: str) -> str:
     paragraph: list[str] = []
     for line in blank(hide(body), COMMENT).splitlines():
         text = line.strip()
-        if SETEXT.fullmatch(line):
-            paragraph = []  # the open paragraph was a title, or this is a rule
-        elif text and not text.startswith("#"):
+        if SETEXT.fullmatch(line) and paragraph and not BLOCK.match(paragraph[-1]):
+            paragraph = []  # the open paragraph was a title
+        elif text and not text.startswith("#") and not SETEXT.fullmatch(line):
             paragraph.append(text)
         elif paragraph:
             return paragraph[0]

@@ -23,6 +23,7 @@ CHECKED = "# Testing\n\nOwns tests.\n\n## Check\n\nCheck the tests.\n"
         ("# Testing\n\n## Agreed\n\nOwns tests.\n", "Owns tests."),
         ("# Testing\n\n```text\nexample\n```\n\nOwns tests.\n", "Owns tests."),
         ("# Testing\n", ""),
+        ("# T\n\nOwns x:\n- a\n- b\n---\n\nMore.\n", "Owns x:"),
         ("# T\n\n    <!-- generated -->\n\nOwns x.\n", "Owns x."),
         ("# Testing\n\n<!-- note -->\n  ## Agreed\nOwns tests.\n", "Owns tests."),
         ("Testing\n=======\n\nOwns tests.\n", "Owns tests."),
@@ -113,6 +114,11 @@ def test_text_problems_leave_a_task_free_to_open_its_own_way() -> None:
             [4],
         ),
         ("<!-->\n\nTJ runs it.\n\n<!-- end -->\n", [3]),
+        ("- Keep it. Source: Tommy, cf. TJ Agents' rule.", []),
+        (
+            "- ```yaml\n  steps:\n    - uses: x\n  ```\n- TJ next\n\n```sh\nrun\n```\n",
+            [5],
+        ),
         ("- ```sh\n  run\n\nTJ runs it.\n\n```sh\nx\n```\n", [4]),
     ],
 )
