@@ -151,7 +151,7 @@ def test_text_warnings_ask_a_task_for_a_check() -> None:
         ("Reference — use it for resume.", False),
         ("Covers X, use it for Y.", False),
         ("Commit messages\nUse for every commit.", False),
-        ("Covers the use of fixtures.", True),
+        ("Agents should use this for every review.", False),
         ("What to use for C++ errors.", False),
         ("Rules for the commit messages you use.", False),
     ],
@@ -173,6 +173,7 @@ def test_text_warnings_ask_the_description_when_the_skill_applies(
         "# Testing\n\nOwns tests.\n\n<!--\n```\n-->\n\n## Check\n\nok\n",
         "# Testing\n\nOwns tests.\n\n- Open with `<!--`.\n\n## Check\n\n- Close `-->`.\n",
         "# T\n\nOwns tests.\n\nWrite <!-- in HTML.\n\n## Check\n\nClose with -->.\n",
+        "# T\n\nOwns x. Note <!--\n```html\n<!-- n -->\n```\n\n## Check\n\n```sh\nrun\n```\n",
         "# T\n\nOwns x.\n\n- ```sh\n  run\n\n## Check\n\n```sh\nx\n```\n",
     ],
 )

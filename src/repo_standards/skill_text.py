@@ -20,13 +20,13 @@ FENCE_SOURCE = r"""
         (?:\n(?:[ \t][^\n]*)?)*? \n[ \t]+ (?P=item) [`~]* [ \t]*$ )
 """
 FENCE = re.compile(FENCE_SOURCE, re.MULTILINE | re.DOTALL | re.VERBOSE)
-# Code blocks and HTML comments, whichever opens first, hold no rule text. A
-# comment runs on past a blank line only from the start of a line, as Markdown
-# reads it. Inline code, a backtick run closed by one as long, is matched too, so
-# a `<!--` written as code opens no comment, but is kept.
+# Code blocks and HTML comment blocks, whichever opens first, hold no rule text. A
+# comment block opens a line, as Markdown reads it; `<!--` in prose hides nothing.
+# Inline code, a backtick run closed by one as long, is matched too, so a fence
+# marker written as code opens no block, but is kept.
 HIDDEN = re.compile(
     rf"""(?P<span>(?<!`)(?P<run>`++)[^\n]+?(?<!`)(?P=run)(?!`))
-       | ^[ ]{{0,3}}<!--.*?--> | <!--(?:(?!\n[ \t]*\n).)*?--> | {FENCE_SOURCE}""",
+       | ^[ ]{{0,3}}<!--.*?--> | {FENCE_SOURCE}""",
     re.MULTILINE | re.DOTALL | re.VERBOSE,
 )
 # A source runs to the end of its sentence, table cell, paragraph or list item.
@@ -39,11 +39,7 @@ SOURCE = re.compile(
 HARNESS = re.compile(r"\bTJ(?:entic)?\b|`tj[ `]|\btj [a-z]")
 SECTION = re.compile(r"^## (.*?)(?:[ \t]+#+)?[ \t]*$", re.MULTILINE)
 SETEXT = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
-# `use` after a line start, punctuation, `to` or `you`, or a word that says when.
-WHEN = re.compile(
-    r"(?:^|[^\w\s]|\bto|\byou)[ \t]*use\b|\b(?:when|whenever|before|after|once)\b",
-    re.IGNORECASE | re.MULTILINE,
-)
+WHEN = re.compile(r"\b(?:use|when|whenever|before|after|once)\b", re.IGNORECASE)
 
 # The plugins whose purpose is one setting, as `template:plugin-scope` defines them.
 # Every other plugin is generic: it loads wherever a project selects it.

@@ -127,3 +127,15 @@ def test_stale_references_skip_a_skills_table_shown_as_code(tmp_path: Path) -> N
         encoding="utf-8",
     )
     assert stale_references([page], PUBLISHED) == []
+
+
+def test_readme_problems_read_a_row_mentioning_a_comment_marker(
+    tmp_path: Path,
+) -> None:
+    readme = tmp_path / "README.md"
+    readme.write_text(
+        "| Skill | Covers |\n| --- | --- |\n| `dev:review` | Hides <!-- notes |\n"
+        "| `dev:branching` | Ends with --> |\n",
+        encoding="utf-8",
+    )
+    assert readme_problems(readme, PUBLISHED) == []
