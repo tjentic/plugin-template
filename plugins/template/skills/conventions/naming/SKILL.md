@@ -14,7 +14,7 @@ Owns how a skill or plugin is named.
 ```text
 personal:migrations, not personal:migration-baselines.
 personal:replacements, not personal:one-cutover.
-template:plugin-scope, because `scope` alone doesn't say what it covers.
+template:plugin-scope, not template:scope.
 rust:code-style beside rust:code-excerpts, because `code` alone can't tell them apart.
 ```
 

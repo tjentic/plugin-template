@@ -26,7 +26,11 @@ from repo_standards.plugin_layout import (
 from repo_standards.plugins import published_catalog
 
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-FENCE = re.compile(r"^(`{3,}|~{3,}).*?^\1[ \t]*$", re.MULTILINE | re.DOTALL)
+# A fence may open on a list item and sit indented; a closer may be longer.
+FENCE = re.compile(
+    r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(`{3,}|~{3,}).*?^[ \t]*\1[`~]*[ \t]*$",
+    re.MULTILINE | re.DOTALL,
+)
 LINK = re.compile(r"\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
 TEMPLATE = "template"
 HARNESS = re.compile(r"\bTJ(?:entic)?\b|`tj[ `]|\btj [a-z]")
@@ -84,18 +88,12 @@ def pointers(root: Path, plugin: Path, skill: Path) -> list[str]:
 
 def harness_lines(text: str) -> list[int]:
     """Numbers of the lines outside code fences that name TJentic or a `tj` command."""
-    lines = []
-    fence = ""
-    for number, line in enumerate(text.splitlines(), 1):
-        stripped = line.lstrip()
-        if fence:
-            if stripped.startswith(fence):
-                fence = ""
-        elif stripped.startswith(("```", "~~~")):
-            fence = stripped[0] * (len(stripped) - len(stripped.lstrip(stripped[0])))
-        elif HARNESS.search(line):
-            lines.append(number)
-    return lines
+    prose = FENCE.sub(lambda fence: "\n" * fence[0].count("\n"), text)
+    return [
+        number
+        for number, line in enumerate(prose.splitlines(), 1)
+        if HARNESS.search(line)
+    ]
 
 
 def is_language_repository(catalog: Catalog, repository: str) -> bool:

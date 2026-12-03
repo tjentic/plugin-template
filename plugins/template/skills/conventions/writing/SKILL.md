@@ -16,4 +16,4 @@ Write: Replace the old name outright.
 
 ## Check
 
-Check that every line is a rule a competent agent would not follow anyway, or an example, with no reason, source or date.
+Check that every line is an example, or a rule adding a constraint a competent agent would not otherwise follow, with no reason, source or date.
