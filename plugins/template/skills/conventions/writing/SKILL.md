@@ -7,7 +7,7 @@ description: Use when writing or editing the text of a skill, or reviewing it fo
 
 Owns how a skill's text is written.
 
-Write only the rules, in the fewest words. State what to do. A prohibition critical enough to state is an invariant: enforce it in a check or the harness instead. Add an example or code snippet only where it says something in fewer words than prose. Reasons, sources and dates go in the commit and pull request, never the skill.
+Write only the rules, in the fewest words. Keep a line only if it adds a constraint a competent agent would not follow anyway. State what to do. A prohibition critical enough to state is an invariant: enforce it in a check or the harness instead. Add an example or code snippet only where it says something in fewer words than prose. Reasons, sources and dates go in the commit and pull request, never the skill.
 
 ```text
 Instead of: Don't add aliases, shims, fallbacks or old names.
@@ -16,4 +16,4 @@ Write: Replace the old name outright.
 
 ## Check
 
-Check that every line is a rule or an example, with no reason, source or date.
+Check that every line is a rule a competent agent would not follow anyway, or an example, with no reason, source or date.
