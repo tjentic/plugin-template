@@ -5,23 +5,34 @@ README table and every file that names the skill change with it.
 """
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
+
+from marketplace.catalog import ORGANIZATION
 
 from repo_standards.skill_text import FENCE, SOURCE, blank
 
-IDENTITY = re.compile(
-    r"(?<![\w@/.:-])/?([a-z][a-z0-9-]*):([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\w-])"
+NAME = r"/?([a-z][a-z0-9-]*):([a-z][a-z0-9]*(?:-[a-z0-9]+)*)"
+IDENTITY = re.compile(rf"(?<![\w@/.:-]){NAME}(?![\w-])")
+# Inline code that holds more than one skill name, such as `docker run rust:slim`.
+CODE_SPAN = re.compile(rf"`(?!{NAME}`)[^`\n]+`")
+# A link outside the organization names another project's skill, such as a TJ
+# Agents source.
+EXTERNAL_LINK = re.compile(
+    rf"\[[^\]]*\]\(<?https?://(?!github\.com/{ORGANIZATION}/)[^)]*\)"
 )
-# A link to another site names another project's skill, such as a TJ Agents source.
-EXTERNAL_LINK = re.compile(r"\[[^\]]*\]\(<?https?://[^)]*\)")
 # Designs record decisions, including the names they replaced.
 RECORDS = "designs"
 
 
 def identities(text: str) -> list[tuple[str, str]]:
-    """Every `plugin:skill` a text names as current: outside code, sources and links."""
-    current = blank(blank(blank(text, FENCE), SOURCE), EXTERNAL_LINK)
+    """Every `plugin:skill` a text names as current.
+
+    Code, sources and links to other projects are skipped.
+    """
+    current = text
+    for pattern in (FENCE, CODE_SPAN, SOURCE, EXTERNAL_LINK):
+        current = blank(current, pattern)
     return [(match[1], match[2]) for match in IDENTITY.finditer(current)]
 
 
@@ -35,7 +46,11 @@ def stale_references(
     skills = {plugin: set(names) for plugin, names in published.items()}
     problems: list[str] = []
     for path in files:
-        text = path.read_text(encoding="utf-8")
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            problems.append(f"{path}: save it as UTF-8")
+            continue
         stale = sorted(
             {
                 f"{plugin}:{name}"
@@ -50,16 +65,30 @@ def stale_references(
     return problems
 
 
+def skill_rows(text: str) -> Iterator[str]:
+    """The first cell of each row of each table whose header begins `| Skill |`."""
+    in_skills_table = False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            in_skills_table = False
+            continue
+        cell = stripped.strip("|").split("|")[0].strip()
+        if not in_skills_table:
+            in_skills_table = cell == "Skill"
+        elif not set(cell) <= set("-: "):
+            yield cell
+
+
 def readme_problems(readme: Path, published: Mapping[str, Iterable[str]]) -> list[str]:
-    """Each skill missing from a README table that lists its plugin's skills."""
+    """Each skill missing from a README's skills table that lists its plugin."""
     if not readme.is_file():
         return []
-    rows = "\n".join(
-        line
-        for line in readme.read_text(encoding="utf-8").splitlines()
-        if line.lstrip().startswith("|")
-    )
-    listed = set(identities(rows))
+    listed = {
+        identity
+        for cell in skill_rows(readme.read_text(encoding="utf-8"))
+        for identity in identities(cell)
+    }
     tabled = {plugin for plugin, _ in listed}
     return [
         f"{readme}: add a table row for {plugin}:{name}"

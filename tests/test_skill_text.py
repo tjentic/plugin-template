@@ -22,6 +22,7 @@ CHECKED = "# Testing\n\nOwns tests.\n\n## Check\n\nCheck the tests.\n"
         ("# Testing\n\n## Agreed\n\nOwns tests.\n", "Owns tests."),
         ("# Testing\n\n```text\nexample\n```\n\nOwns tests.\n", "Owns tests."),
         ("# Testing\n", ""),
+        ("# Testing\n\n<!-- note -->\n  ## Agreed\nOwns tests.\n", "Owns tests."),
     ],
 )
 def test_opening_is_the_first_text_after_the_title(body: str, expected: str) -> None:
@@ -73,6 +74,9 @@ def test_text_problems_leave_a_task_free_to_open_its_own_way() -> None:
         ("- Keep it. Source: Tommy.\n- Where TJentic runs, ask it.", [2]),
         ("TJ Agents shipped this rule first.", []),
         ("```sh\ntj review\n```", []),
+        ("Keep the rule that TJ\nAgents shipped.", []),
+        ("Keep X (Source: Tommy). Then run `tj review` after.", [1]),
+        ("| a | Source: Tommy |\n| b | run `tj review` |", [2]),
         ("The tjentic marketplace lists it.", []),
         ("Use TJX_HOME and mTJ.", []),
     ],

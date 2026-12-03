@@ -5,6 +5,7 @@ import re
 import shlex
 import subprocess
 import sys
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -100,7 +101,7 @@ def is_language_repository(catalog: Catalog, repository: str) -> bool:
     )
 
 
-def name_warnings(namespace: str, skills: list[Skill]) -> list[str]:
+def name_warnings(namespace: str, skills: Iterable[Skill]) -> list[str]:
     """Hyphenated names with no sibling they must be told apart from.
 
     A sibling shares a word with the name, as `code-style` does with
@@ -122,7 +123,10 @@ def name_warnings(namespace: str, skills: list[Skill]) -> list[str]:
 
 def skill_findings(root: Path, plugin: Path, namespace: str, skill: Skill) -> Findings:
     path = skill.path
-    text = path.read_text(encoding="utf-8")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return Findings([f"{path}: save it as UTF-8"])
     try:
         fields, body = split_skill(text, path)
     except ValueError as error:
@@ -240,7 +244,7 @@ def main() -> int:
         for warning in report.warnings:
             print(f"warning: {warning}", file=sys.stderr)
         # A publisher selects the template, so its tasks load where skills are written.
-        selected = [*args.select, TEMPLATE]
+        selected = list(dict.fromkeys([*args.select, TEMPLATE]))
         if not update(args.root.resolve(), catalog, selected, False):
             fix = ["repo-standards", "apply", str(args.root)]
             for entry in selected:

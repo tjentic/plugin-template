@@ -19,6 +19,11 @@ PUBLISHED = {"dev": ["branching", "review"], "design": ["levels"]}
         ("Recorded in [`dev:old`](https://github.com/tj-agents/dev/x.md).", []),
         ("Pin python:3.12 and dev@tjentic.", []),
         ("See https://example.org/dev:old.", []),
+        ("Base the image on `docker run dev:old` or `FROM dev:old`.", []),
+        (
+            "Moved to [`dev:old`](https://github.com/tjentic/dev-standards/x.md).",
+            [("dev", "old")],
+        ),
     ],
 )
 def test_identities_find_current_skill_names(
@@ -60,3 +65,18 @@ def test_readme_problems_leave_a_readme_without_a_skills_table(
     readme.write_text("Use `dev:review`.\n", encoding="utf-8")
     assert readme_problems(readme, PUBLISHED) == []
     assert readme_problems(tmp_path / "missing.md", PUBLISHED) == []
+
+
+def test_stale_references_report_a_file_that_is_not_utf8(tmp_path: Path) -> None:
+    page = tmp_path / "notes.md"
+    page.write_bytes(b"\xff\xfe`dev:review`")
+    assert stale_references([page], PUBLISHED) == [f"{page}: save it as UTF-8"]
+
+
+def test_readme_problems_read_only_tables_headed_skill(tmp_path: Path) -> None:
+    readme = tmp_path / "README.md"
+    readme.write_text(
+        "| # | What moves |\n| --- | --- |\n| 1 | The client loads `dev:review` |\n",
+        encoding="utf-8",
+    )
+    assert readme_problems(readme, PUBLISHED) == []

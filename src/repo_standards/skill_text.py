@@ -9,12 +9,14 @@ import re
 from repo_standards.plugin_layout import Skill
 
 FENCE = re.compile(r"^(`{3,}|~{3,}).*?^\1[ \t]*$", re.MULTILINE | re.DOTALL)
-# A source runs to the end of its paragraph or list item.
+# A source runs to the end of its sentence, table cell, paragraph or list item.
 SOURCE = re.compile(
-    r"\bSources?:.*?(?=\n[ \t]*\n|\n[ \t]*(?:[-*+]|\d+\.)[ \t]|\Z)", re.DOTALL
+    r"\bSources?:.*?(?=\.\s|\||\n[ \t]*\n|\n[ \t]*(?:[-*+]|\d+\.)[ \t]|\Z)",
+    re.DOTALL,
 )
 # TJentic and its `tj` command. TJ Agents, its retired predecessor, may be cited.
-HARNESS = re.compile(r"\bTJ(?:entic)?\b(?! Agents\b)|`tj[ `]|\btj [a-z]")
+HARNESS = re.compile(r"\bTJ(?:entic)?\b(?!\s+Agents\b)|`tj[ `]|\btj [a-z]")
+COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 CHECK = re.compile(r"^## Check[ \t]*$", re.MULTILINE)
 WHEN = re.compile(r"\b(?:use|when|whenever|before|after|while|once)\b", re.IGNORECASE)
 
@@ -38,9 +40,9 @@ def harness_mentions(text: str) -> list[int]:
 
 def opening(body: str) -> str:
     """The first line of text after the title."""
-    for line in blank(body, FENCE).splitlines():
-        if line.strip() and not line.startswith("#"):
-            return line.strip()
+    for line in blank(blank(body, FENCE), COMMENT).splitlines():
+        if (text := line.strip()) and not text.startswith("#"):
+            return text
     return ""
 
 

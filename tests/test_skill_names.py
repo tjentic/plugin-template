@@ -5,7 +5,6 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from conftest import select_template, skill_text
 from marketplace.catalog import Catalog
 
 from repo_standards.plugin_layout import CORE_CONVENTIONS, Skill
@@ -39,6 +38,8 @@ def test_published_identity(
     skill: str,
     declared: str,
     valid: bool,
+    skill_text: Callable[..., str],
+    select_template: Callable[..., None],
 ) -> None:
     make_plugin(tmp_path, plugin, [f"conventions/{skill}"] if skill else [])
     select_template(tmp_path)
@@ -160,6 +161,8 @@ def test_rules_live_in_their_skill(
     body: str,
     convention: bool,
     valid: bool,
+    skill_text: Callable[..., str],
+    select_template: Callable[..., None],
 ) -> None:
     plugin = make_plugin(
         tmp_path, "documentation", ["conventions/diagram", "conventions/page-layout"]
@@ -346,7 +349,10 @@ def test_check_accepts_one_path_string_and_rejects_a_missing_manifest(
 
 
 def test_check_allows_only_name_and_description_in_frontmatter(
-    tmp_path: Path, make_plugin: Callable[..., Path], catalog: Catalog
+    tmp_path: Path,
+    make_plugin: Callable[..., Path],
+    catalog: Catalog,
+    skill_text: Callable[..., str],
 ) -> None:
     plugin = make_plugin(tmp_path, "sample", ["conventions/testing"])
     path = plugin / "skills/conventions/testing/SKILL.md"
@@ -437,7 +443,9 @@ def test_a_framework_plugin_is_not_asked_for_core_conventions(
 
 
 def test_command_prints_warnings_and_still_passes(
-    tmp_path: Path, make_plugin: Callable[..., Path]
+    tmp_path: Path,
+    make_plugin: Callable[..., Path],
+    select_template: Callable[..., None],
 ) -> None:
     make_plugin(tmp_path, "python", ["conventions/code-style"])
     select_template(tmp_path, "python")
@@ -496,13 +504,24 @@ def test_check_rejects_a_stale_skill_name_outside_designs(
 
 @pytest.mark.parametrize("selected", [True, False])
 def test_command_requires_the_publisher_to_select_the_template(
-    tmp_path: Path, make_plugin: Callable[..., Path], selected: bool
+    tmp_path: Path,
+    make_plugin: Callable[..., Path],
+    selected: bool,
+    select_template: Callable[..., None],
 ) -> None:
     make_plugin(tmp_path, "sample", ["conventions/testing"])
     if selected:
         select_template(tmp_path)
     result = subprocess.run(
-        [sys.executable, str(SCRIPT), str(tmp_path), "--repository-name", "sample"],
+        [
+            sys.executable,
+            str(SCRIPT),
+            str(tmp_path),
+            "--repository-name",
+            "sample",
+            "--select",
+            "template",
+        ],
         capture_output=True,
         text=True,
         check=False,
@@ -510,7 +529,7 @@ def test_command_requires_the_publisher_to_select_the_template(
     )
     assert (result.returncode == 0) == selected, result.stderr
     if not selected:
-        assert "--select template" in result.stderr
+        assert result.stderr.count("--select template") == 1
 
 
 def test_check_requires_a_readme_row_for_each_skill_of_a_tabled_plugin(
