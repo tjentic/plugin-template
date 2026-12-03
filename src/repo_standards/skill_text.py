@@ -8,16 +8,21 @@ import re
 
 from repo_standards.plugin_layout import Skill
 
-FENCE = re.compile(r"^(`{3,}|~{3,}).*?^\1[ \t]*$", re.MULTILINE | re.DOTALL)
+# A fenced code block, indented or not, closed by a fence at least as long.
+FENCE = re.compile(
+    r"^[ \t]*(?:(`{3,}).*?^[ \t]*\1`*|(~{3,}).*?^[ \t]*\2~*)[ \t]*$",
+    re.MULTILINE | re.DOTALL,
+)
 # A source runs to the end of its sentence, table cell, paragraph or list item.
 SOURCE = re.compile(
-    r"\bSources?:.*?(?=\.\s|\||\n[ \t]*\n|\n[ \t]*(?:[-*+]|\d+\.)[ \t]|\Z)",
+    r"\bSources?:.*?(?=(?<!\.[a-z])\.\s+[A-Z]|\||\n[ \t]*\n"
+    r"|\n[ \t]*(?:[-*+]|\d+\.)[ \t]|\Z)",
     re.DOTALL,
 )
 # TJentic and its `tj` command. TJ Agents, its retired predecessor, may be cited.
 HARNESS = re.compile(r"\bTJ(?:entic)?\b(?!\s+Agents\b)|`tj[ `]|\btj [a-z]")
 COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
-CHECK = re.compile(r"^## Check[ \t]*$", re.MULTILINE)
+SECTION = re.compile(r"^## (.*?)[ \t]*$", re.MULTILINE)
 WHEN = re.compile(r"\b(?:use|when|whenever|before|after|while|once)\b", re.IGNORECASE)
 
 # The plugins whose purpose is one setting, as `template:plugin-scope` defines them.
@@ -38,6 +43,12 @@ def harness_mentions(text: str) -> list[int]:
     )
 
 
+def ends_with_check(body: str) -> bool:
+    """Whether the last section of a skill's instructions is `## Check`."""
+    sections = SECTION.findall(blank(body, FENCE))
+    return bool(sections) and sections[-1] == "Check"
+
+
 def opening(body: str) -> str:
     """The first line of text after the title."""
     for line in blank(blank(body, FENCE), COMMENT).splitlines():
@@ -54,7 +65,7 @@ def text_problems(skill: Skill, text: str, body: str, plugin: str) -> list[str]:
             problems.append(
                 f"{skill.path}: open the convention with `Owns …`, what it governs"
             )
-        if not CHECK.search(blank(body, FENCE)):
+        if not ends_with_check(body):
             problems.append(f"{skill.path}: end the convention with a `## Check`")
     if plugin not in SETTING_PLUGINS and (lines := harness_mentions(text)):
         problems.append(
@@ -67,7 +78,7 @@ def text_problems(skill: Skill, text: str, body: str, plugin: str) -> list[str]:
 def text_warnings(skill: Skill, body: str, description: str) -> list[str]:
     """What a skill's text could do better, where judgement remains."""
     warnings = []
-    if skill.kind == "tasks" and not CHECK.search(blank(body, FENCE)):
+    if skill.kind == "tasks" and not ends_with_check(body):
         warnings.append(f"{skill.path}: end the task with a `## Check`")
     if not WHEN.search(description):
         warnings.append(f"{skill.path}: say in the description when to use the skill")

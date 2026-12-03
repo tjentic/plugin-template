@@ -20,6 +20,9 @@ PUBLISHED = {"dev": ["branching", "review"], "design": ["levels"]}
         ("Pin python:3.12 and dev@tjentic.", []),
         ("See https://example.org/dev:old.", []),
         ("Base the image on `docker run dev:old` or `FROM dev:old`.", []),
+        ("Use `dev:review` and `docker run dev:old`.", [("dev", "review")]),
+        ("1. Run it.\n\n   ```sh\n   dev:old\n   ```\n", []),
+        ("```\ndev:old\n````\n", []),
         (
             "Moved to [`dev:old`](https://github.com/tjentic/dev-standards/x.md).",
             [("dev", "old")],

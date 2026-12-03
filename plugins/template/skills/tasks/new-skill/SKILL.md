@@ -75,7 +75,8 @@ skill. Check that a fresh contributor session receives a selected convention and
 that an unrelated consumer keeps its own plugin selections.
 
 ```sh
-uv run --isolated --locked --project "$template_root" repo-standards apply "$repo" --workflow --select template
+uv run --isolated --locked --project "$template_root" repo-standards apply "$repo" --workflow
+uv run --isolated --locked --project "$template_root" repo-standards apply "$repo" --select template
 ```
 
 For a new TJentic plugin repository, install the [consumer CI workflow](assets/check-plugin.yml)

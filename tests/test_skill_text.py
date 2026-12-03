@@ -42,6 +42,7 @@ def test_text_problems_require_a_convention_to_open_with_owns() -> None:
         "# Testing\n\nOwns tests.\n",
         "# Testing\n\nOwns tests.\n\n### Check\n",
         "# Testing\n\nOwns tests.\n\n```markdown\n## Check\n```\n",
+        "# Testing\n\nOwns tests.\n\n## Check\n\nCheck it.\n\n## Examples\n",
     ],
 )
 def test_text_problems_require_a_convention_to_end_with_a_check(body: str) -> None:
@@ -76,6 +77,8 @@ def test_text_problems_leave_a_task_free_to_open_its_own_way() -> None:
         ("```sh\ntj review\n```", []),
         ("Keep the rule that TJ\nAgents shipped.", []),
         ("Keep X (Source: Tommy). Then run `tj review` after.", [1]),
+        ("- Keep it. Source: Tommy, e.g. TJ said so.", []),
+        ("1. Step.\n\n   ```sh\n   tj claude\n   ```\n", []),
         ("| a | Source: Tommy |\n| b | run `tj review` |", [2]),
         ("The tjentic marketplace lists it.", []),
         ("Use TJX_HOME and mTJ.", []),

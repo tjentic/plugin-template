@@ -14,8 +14,8 @@ from repo_standards.skill_text import FENCE, SOURCE, blank
 
 NAME = r"/?([a-z][a-z0-9-]*):([a-z][a-z0-9]*(?:-[a-z0-9]+)*)"
 IDENTITY = re.compile(rf"(?<![\w@/.:-]){NAME}(?![\w-])")
-# Inline code that holds more than one skill name, such as `docker run rust:slim`.
-CODE_SPAN = re.compile(rf"`(?!{NAME}`)[^`\n]+`")
+SKILL_SPAN = re.compile(rf"`{NAME}`")
+CODE_SPAN = re.compile(r"`[^`\n]+`")
 # A link outside the organization names another project's skill, such as a TJ
 # Agents source.
 EXTERNAL_LINK = re.compile(
@@ -25,13 +25,18 @@ EXTERNAL_LINK = re.compile(
 RECORDS = "designs"
 
 
+def code_outside_names(span: re.Match[str]) -> str:
+    """Keep inline code that is exactly one skill name; blank any other code."""
+    return span[0] if SKILL_SPAN.fullmatch(span[0]) else " " * len(span[0])
+
+
 def identities(text: str) -> list[tuple[str, str]]:
     """Every `plugin:skill` a text names as current.
 
     Code, sources and links to other projects are skipped.
     """
-    current = text
-    for pattern in (FENCE, CODE_SPAN, SOURCE, EXTERNAL_LINK):
+    current = CODE_SPAN.sub(code_outside_names, blank(text, FENCE))
+    for pattern in (SOURCE, EXTERNAL_LINK):
         current = blank(current, pattern)
     return [(match[1], match[2]) for match in IDENTITY.finditer(current)]
 
