@@ -27,8 +27,8 @@ from repo_standards.plugin_layout import (
 from repo_standards.plugins import published_catalog
 
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-MARKDOWN = MarkdownIt("commonmark")
-NEWLINE = re.compile(r"\r\n?|\n")
+_MARKDOWN = MarkdownIt("commonmark").disable("html_block")
+_NEWLINE = re.compile(r"\r\n?|\n")
 LINK = re.compile(r"\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
 TEMPLATE = "template"
 HARNESS = re.compile(r"\bTJ(?:entic)?\b|`tj[ `]|\btj [a-z]")
@@ -62,14 +62,36 @@ def frontmatter(path: Path) -> dict[str, object]:
     return fields
 
 
-def prose_lines(text: str) -> list[str]:
-    """The lines of `text` with each fenced code block blanked, so line numbers hold."""
-    lines = NEWLINE.split(text)
-    for token in MARKDOWN.parse(text):
+def _fences(text: str) -> list[tuple[int, int, bool]]:
+    """Each fenced code block as its first line, its end line and whether a closing fence ends it."""
+    lines = _NEWLINE.split(text)
+    found = []
+    for token in _MARKDOWN.parse(text):
         if token.type == "fence" and token.map:
             start, end = token.map
+            closer = re.fullmatch(r"[ \t>]*(`+|~+)[ \t]*", lines[end - 1])
+            closed = (
+                end - start > 1
+                and closer is not None
+                and closer[1][0] == token.markup[0]
+                and len(closer[1]) >= len(token.markup)
+            )
+            found.append((start, end, closed))
+    return found
+
+
+def _prose_lines(text: str) -> list[str]:
+    """The lines of `text` with each closed fenced code block blanked, so line numbers hold."""
+    lines = _NEWLINE.split(text)
+    for start, end, closed in _fences(text):
+        if closed:
             lines[start:end] = [""] * (end - start)
     return lines
+
+
+def unclosed_fences(text: str) -> list[int]:
+    """Numbers of the lines that open a fenced code block no closing fence ends."""
+    return [start + 1 for start, _, closed in _fences(text) if not closed]
 
 
 def pointers(root: Path, plugin: Path, skill: Path) -> list[str]:
@@ -78,7 +100,7 @@ def pointers(root: Path, plugin: Path, skill: Path) -> list[str]:
     A host loads only the skill's body and reads a linked file only if the model
     chooses to, so a rule kept elsewhere in the repository can be skipped.
     """
-    text = "\n".join(prose_lines(skill.read_text(encoding="utf-8")))
+    text = "\n".join(_prose_lines(skill.read_text(encoding="utf-8")))
     found = []
     for target in LINK.findall(text):
         path = target.partition("#")[0]
@@ -98,7 +120,7 @@ def harness_lines(text: str) -> list[int]:
     """Numbers of the lines outside code fences that name TJentic or a `tj` command."""
     return [
         number
-        for number, line in enumerate(prose_lines(text), 1)
+        for number, line in enumerate(_prose_lines(text), 1)
         if HARNESS.search(line)
     ]
 
@@ -134,6 +156,11 @@ def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> li
     description = fields.get("description")
     if not isinstance(description, str) or not description.strip():
         problems.append(f"{path}: describe when to use the skill")
+    if unclosed := unclosed_fences(path.read_text(encoding="utf-8")):
+        problems.append(
+            f"{path}: close the code fence opened on lines "
+            + ", ".join(map(str, unclosed))
+        )
     if linked := pointers(root, plugin, path):
         problems.append(
             f"{path}: put the rule in this skill instead of linking to "

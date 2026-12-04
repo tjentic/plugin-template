@@ -507,6 +507,12 @@ def test_command_requires_the_publisher_to_select_the_template(
         ("python", "- ```sh\n  tj handoff\n  ```\n\nTJentic reloads it.\n", [10]),
         ("python", "1. Run:\n\n   ```sh\n   tj handoff\n   ```\n", []),
         ("python", "```x``` and `tj handoff`\n\n```sh\nDone.\n```\n", [6]),
+        ("python", "<example>\n```sh\ntj handoff\n```\n</example>\n", []),
+        (
+            "python",
+            "<details>\n\n```sh\n\ntj handoff\n```\n\n</details>\nTJentic.\n",
+            [14],
+        ),
         ("python", "The tjentic folder and a tj-like name.\n", []),
         ("work", "TJentic reloads the plugin.\n", []),
     ],
@@ -530,4 +536,20 @@ def test_a_generic_plugin_names_no_harness_outside_code(
     assert failures(tmp_path, catalog, f"{plugin}-standards") == [
         f"{folder / 'skills/conventions/testing/SKILL.md'}: {plugin} is a generic "
         "plugin, so its skills name no harness; lines " + ", ".join(map(str, lines))
+    ]
+
+
+def test_a_fence_with_no_closing_fence_is_reported_and_its_text_still_checked(
+    tmp_path: Path, make_plugin: Callable[..., Path], catalog: Catalog
+) -> None:
+    folder = make_plugin(tmp_path, "python", ["conventions/testing"])
+    skill = folder / "skills/conventions/testing/SKILL.md"
+    skill.write_text(
+        "---\nname: testing\ndescription: Use for testing.\n---\n\n"
+        "````md\n```sh\ntj handoff\n```\n",
+        encoding="utf-8",
+    )
+    assert failures(tmp_path, catalog, "python-standards") == [
+        f"{skill}: close the code fence opened on lines 6",
+        f"{skill}: python is a generic plugin, so its skills name no harness; lines 8",
     ]

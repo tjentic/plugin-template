@@ -490,7 +490,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "filelock", specifier = ">=3,<4" },
-    { name = "markdown-it-py", specifier = ">=4,<5" },
+    { name = "markdown-it-py", specifier = ">=4.3.0" },
     { name = "marketplace", git = "https://github.com/tjentic/marketplace.git?rev=fd51f564f585030c7035fc9304a2d7931d82cbb9" },
     { name = "pyyaml", specifier = ">=6.0.3,<7" },
     { name = "tomlkit", specifier = ">=0.13,<1" },
