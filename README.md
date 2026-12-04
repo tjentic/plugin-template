@@ -163,6 +163,8 @@ reviewed commit. It checks every `plugins/<plugin>/`. The action fails for:
   is generic;
 - client settings that don't select `template`, so its tasks load wherever
   skills are written;
+- a skill with a fenced code block that no closing fence ends, so its text
+  is checked as prose;
 - a rule that lives outside the skill that applies it: a file under
   `standards/convention/`, or a skill linking to Markdown in the repository
   outside its plugin's `skills/`. Write each convention in full in its own

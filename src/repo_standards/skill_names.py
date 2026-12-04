@@ -62,36 +62,38 @@ def frontmatter(path: Path) -> dict[str, object]:
     return fields
 
 
-def _fences(text: str) -> list[tuple[int, int, bool]]:
-    """Each fenced code block as its first line, its end line and whether a closing fence ends it."""
-    lines = _NEWLINE.split(text)
+@dataclass(frozen=True, slots=True)
+class _Fence:
+    """A fenced code block: its first line, the line after it, and whether a closing fence ends it."""
+
+    first: int
+    end: int
+    closed: bool
+
+
+def _fences(text: str) -> list[_Fence]:
+    # A closing fence adds one line to the opener and the content, so an unclosed block is shorter.
     found = []
-    for token in _MARKDOWN.parse(text):
+    for token in _MARKDOWN.parse(text if text.endswith("\n") else text + "\n"):
         if token.type == "fence" and token.map:
-            start, end = token.map
-            closer = re.fullmatch(r"[ \t>]*(`+|~+)[ \t]*", lines[end - 1])
-            closed = (
-                end - start > 1
-                and closer is not None
-                and closer[1][0] == token.markup[0]
-                and len(closer[1]) >= len(token.markup)
-            )
-            found.append((start, end, closed))
+            first, end = token.map
+            closed = end - first == token.content.count("\n") + 2
+            found.append(_Fence(first, end, closed))
     return found
 
 
 def _prose_lines(text: str) -> list[str]:
     """The lines of `text` with each closed fenced code block blanked, so line numbers hold."""
     lines = _NEWLINE.split(text)
-    for start, end, closed in _fences(text):
-        if closed:
-            lines[start:end] = [""] * (end - start)
+    for fence in _fences(text):
+        if fence.closed:
+            lines[fence.first : fence.end] = [""] * (fence.end - fence.first)
     return lines
 
 
-def unclosed_fences(text: str) -> list[int]:
+def _unclosed_fences(text: str) -> list[int]:
     """Numbers of the lines that open a fenced code block no closing fence ends."""
-    return [start + 1 for start, _, closed in _fences(text) if not closed]
+    return [fence.first + 1 for fence in _fences(text) if not fence.closed]
 
 
 def pointers(root: Path, plugin: Path, skill: Path) -> list[str]:
@@ -156,7 +158,7 @@ def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> li
     description = fields.get("description")
     if not isinstance(description, str) or not description.strip():
         problems.append(f"{path}: describe when to use the skill")
-    if unclosed := unclosed_fences(path.read_text(encoding="utf-8")):
+    if unclosed := _unclosed_fences(path.read_text(encoding="utf-8")):
         problems.append(
             f"{path}: close the code fence opened on lines "
             + ", ".join(map(str, unclosed))

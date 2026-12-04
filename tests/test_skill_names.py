@@ -539,17 +539,31 @@ def test_a_generic_plugin_names_no_harness_outside_code(
     ]
 
 
+@pytest.mark.parametrize(
+    ("body", "harness_line"),
+    [
+        ("````md\n```sh\ntj handoff\n```\n", 8),
+        ("```sh\ntj handoff\n    ```\n", 7),
+        ("```\ntj handoff\n> ```\n", 7),
+    ],
+)
 def test_a_fence_with_no_closing_fence_is_reported_and_its_text_still_checked(
-    tmp_path: Path, make_plugin: Callable[..., Path], catalog: Catalog
+    tmp_path: Path,
+    make_plugin: Callable[..., Path],
+    catalog: Catalog,
+    body: str,
+    harness_line: int,
 ) -> None:
     folder = make_plugin(tmp_path, "python", ["conventions/testing"])
     skill = folder / "skills/conventions/testing/SKILL.md"
     skill.write_text(
-        "---\nname: testing\ndescription: Use for testing.\n---\n\n"
-        "````md\n```sh\ntj handoff\n```\n",
+        "---\nname: testing\ndescription: Use for testing.\n---\n\n" + body,
         encoding="utf-8",
     )
     assert failures(tmp_path, catalog, "python-standards") == [
         f"{skill}: close the code fence opened on lines 6",
-        f"{skill}: python is a generic plugin, so its skills name no harness; lines 8",
+        (
+            f"{skill}: python is a generic plugin, so its skills name no harness; "
+            f"lines {harness_line}"
+        ),
     ]
