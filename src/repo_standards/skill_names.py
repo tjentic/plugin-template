@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
+from markdown_it import MarkdownIt
 from marketplace.catalog import Catalog
 from marketplace.errors import MarketplaceError
 from tomlkit.exceptions import TOMLKitError
@@ -26,11 +27,8 @@ from repo_standards.plugin_layout import (
 from repo_standards.plugins import published_catalog
 
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-# A fence may open on a list item and sit indented; a closer may be longer.
-FENCE = re.compile(
-    r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(`{3,}|~{3,}).*?^[ \t]*\1[`~]*[ \t]*$",
-    re.MULTILINE | re.DOTALL,
-)
+MARKDOWN = MarkdownIt("commonmark")
+NEWLINE = re.compile(r"\r\n?|\n")
 LINK = re.compile(r"\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
 TEMPLATE = "template"
 HARNESS = re.compile(r"\bTJ(?:entic)?\b|`tj[ `]|\btj [a-z]")
@@ -64,13 +62,23 @@ def frontmatter(path: Path) -> dict[str, object]:
     return fields
 
 
+def prose_lines(text: str) -> list[str]:
+    """The lines of `text` with each fenced code block blanked, so line numbers hold."""
+    lines = NEWLINE.split(text)
+    for token in MARKDOWN.parse(text):
+        if token.type == "fence" and token.map:
+            start, end = token.map
+            lines[start:end] = [""] * (end - start)
+    return lines
+
+
 def pointers(root: Path, plugin: Path, skill: Path) -> list[str]:
     """List links from a skill to Markdown in its repository outside the plugin's skills/.
 
     A host loads only the skill's body and reads a linked file only if the model
     chooses to, so a rule kept elsewhere in the repository can be skipped.
     """
-    text = FENCE.sub("", skill.read_text(encoding="utf-8"))
+    text = "\n".join(prose_lines(skill.read_text(encoding="utf-8")))
     found = []
     for target in LINK.findall(text):
         path = target.partition("#")[0]
@@ -88,10 +96,9 @@ def pointers(root: Path, plugin: Path, skill: Path) -> list[str]:
 
 def harness_lines(text: str) -> list[int]:
     """Numbers of the lines outside code fences that name TJentic or a `tj` command."""
-    prose = FENCE.sub(lambda fence: "\n" * fence[0].count("\n"), text)
     return [
         number
-        for number, line in enumerate(prose.splitlines(), 1)
+        for number, line in enumerate(prose_lines(text), 1)
         if HARNESS.search(line)
     ]
 

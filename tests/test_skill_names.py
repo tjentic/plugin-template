@@ -155,6 +155,11 @@ def test_python_hook_requires_project_plugins(
             False,
             True,
         ),
+        (
+            "- Steps:\n\n  ```md\n  [Example](../../../../../docs/example.md)\n  ```\n\nDraw it.",
+            False,
+            True,
+        ),
         ("# Diagram\n\nDraw in Mermaid.", True, False),
     ],
 )
@@ -501,6 +506,7 @@ def test_command_requires_the_publisher_to_select_the_template(
         ("python", "```md\n```sh\ntj handoff\n```\n", []),
         ("python", "- ```sh\n  tj handoff\n  ```\n\nTJentic reloads it.\n", [10]),
         ("python", "1. Run:\n\n   ```sh\n   tj handoff\n   ```\n", []),
+        ("python", "```x``` and `tj handoff`\n\n```sh\nDone.\n```\n", [6]),
         ("python", "The tjentic folder and a tj-like name.\n", []),
         ("work", "TJentic reloads the plugin.\n", []),
     ],
