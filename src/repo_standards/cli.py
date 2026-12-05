@@ -59,6 +59,18 @@ def update(
     apply: bool,
     workflow: bool = False,
 ) -> bool:
+    updates = planned_updates(root, catalog, selected, workflow)
+    for relative, body in updates.items():
+        print(("Updating " if apply else "Update required in ") + relative)
+        if apply:
+            write(root / relative, body)
+    return apply or not updates
+
+
+def planned_updates(
+    root: Path, catalog: Catalog | None, selected: list[str], workflow: bool = False
+) -> dict[str, str]:
+    """Each settings file the selection changes, with its new text; writes nothing."""
     paths = project_paths(root)
     required = required_entries(paths, catalog, selected)
     if required:
@@ -89,11 +101,7 @@ def update(
             raise ValueError(
                 f"Existing workflow at {path} differs. Merge the standards job into it."
             )
-    for relative, body in updates.items():
-        print(("Updating " if apply else "Update required in ") + relative)
-        if apply:
-            write(root / relative, body)
-    return apply or not updates
+    return updates
 
 
 def write(path: Path, body: str) -> None:
@@ -109,6 +117,14 @@ def write(path: Path, body: str) -> None:
             temporary.replace(path)
         finally:
             temporary.unlink(missing_ok=True)
+
+
+def setup_lock(root: Path) -> FileLock:
+    """Serialise setup runs at one root, so each keeps the other's selections."""
+    lock = Path(gettempdir()) / (
+        "repo-standards-" + hashlib.sha256(os.fsencode(root)).hexdigest() + ".lock"
+    )
+    return FileLock(str(lock), timeout=20)
 
 
 def main() -> int:
@@ -129,13 +145,7 @@ def main() -> int:
     try:
         root = args.root.resolve(strict=True)
         if args.mode == "apply":
-            # Concurrent setup runs at this root must preserve each other's selections.
-            lock = Path(gettempdir()) / (
-                "repo-standards-"
-                + hashlib.sha256(os.fsencode(root)).hexdigest()
-                + ".lock"
-            )
-            with FileLock(str(lock), timeout=20):
+            with setup_lock(root):
                 update(root, None, args.select, True, args.workflow)
         elif not update(root, None, args.select, False, args.workflow):
             print(

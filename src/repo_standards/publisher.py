@@ -11,37 +11,53 @@ import json
 import re
 import subprocess
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
 import yaml
+from marketplace.catalog import Catalog
 from marketplace.errors import MarketplaceError
 from tomlkit.exceptions import TOMLKitError
 
-from repo_standards.cli import update, write
+from repo_standards.cli import planned_updates, setup_lock, write
 from repo_standards.errors import RepoStandardsError
+from repo_standards.plugins import published_catalog
 
 WORKFLOW = ".github/workflows/skills.yml"
 RENOVATE = "renovate.json"
+# Renovate reads the first of these it finds, so a second one would hide the other.
+RENOVATE_ELSEWHERE = (
+    "renovate.json5",
+    ".github/renovate.json",
+    ".github/renovate.json5",
+    ".gitlab/renovate.json",
+    ".gitlab/renovate.json5",
+    ".renovaterc",
+    ".renovaterc.json",
+    ".renovaterc.json5",
+)
 RENOVATE_PRESET = "github>tjentic/renovate-config"
 RENOVATE_SCHEMA = "https://docs.renovatebot.com/renovate-schema.json"
 AGENTS = "AGENTS.md"
 CLAUDE = "CLAUDE.md"
-CLAUDE_TEXT = "@AGENTS.md\n"
+IMPORT = "@AGENTS.md"
 ACTION = "tjentic/plugin-template"
+CHECKOUT = "actions/checkout"
+# The inputs each step of the template's job may carry; setup keeps no others.
+STEP_INPUTS = {CHECKOUT: {"persist-credentials"}, ACTION: {"select"}}
 TEMPLATE_REPOSITORY = "plugin-template"
 # The template's tasks write a publisher's skills, and every publisher runs
 # Python checks such as check_skills.py.
 REQUIRED_PLUGINS = ("template", "python")
 COMMIT = re.compile(r"[0-9a-f]{40}")
-PINNED = re.compile(r"@[0-9a-f]{40}\b")
+USES = re.compile(r"(?P<lead>uses: )(?P<action>[^@\s]+)@(?P<ref>\S+)")
 PLUGIN_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 PLACEHOLDER = "TEMPLATE_COMMIT"
-# Stands in for a commit when only the workflow's other text is compared.
-ANY_COMMIT = "0" * 40
+# Stands in for the template commit of a workflow that pins none.
+NO_COMMIT = "0" * 40
 
 
 class PublisherError(RepoStandardsError):
@@ -56,50 +72,78 @@ class Plan:
     plugins: tuple[str, ...]
 
 
-def read(path: Path) -> str | None:
-    if path.is_symlink():
-        raise PublisherError(f"{path}: expected a file, not a link")
+@dataclass(frozen=True, slots=True)
+class _Workflow:
+    """What a publisher's `skills.yml` carries over: its action pins and plugins."""
+
+    pins: dict[str, str]
+    plugins: list[str]
+
+
+def _read(root: Path, relative: str) -> str | None:
+    path = root / relative
+    if any(
+        part.is_symlink() for part in (path, *path.parents) if part.is_relative_to(root)
+    ):
+        raise PublisherError(f"{path}: expected a file in the repository, not a link")
     try:
-        return path.read_text(encoding="utf-8")
+        return path.read_text(encoding="utf-8-sig")
     except FileNotFoundError:
         return None
 
 
-def mapping(value: object) -> dict[str, Any]:
+def _mapping(value: object) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
-def workflow_settings(path: Path, text: str) -> tuple[str | None, list[str]]:
-    """The template commit a `skills.yml` pins and the plugins it selects."""
-    jobs = mapping(mapping(yaml.safe_load(text)).get("jobs"))
+def _workflow_settings(path: Path, text: str) -> _Workflow:
+    """Read the pins and plugins of a `skills.yml`, refusing what setup would drop."""
+    jobs = _mapping(_mapping(yaml.safe_load(text)).get("jobs"))
     if extra := sorted(set(jobs) - {"skills"}):
         raise PublisherError(
             f"{path}: move the jobs {', '.join(extra)} to another workflow, such as "
             "ci.yml, and keep their names, since rulesets require them; this file "
             "holds only the template's skills job"
         )
-    steps = mapping(jobs.get("skills")).get("steps")
+    steps = _mapping(jobs.get("skills")).get("steps")
+    found = _Workflow({}, [])
     for step in steps if isinstance(steps, list) else []:
-        uses = mapping(step).get("uses")
-        if isinstance(uses, str) and uses.startswith(f"{ACTION}@"):
-            commit = uses.partition("@")[2]
-            choices = mapping(mapping(step).get("with")).get("select", "")
-            return (
-                commit if COMMIT.fullmatch(commit) else None,
-                str(choices).split(),
+        uses = _mapping(step).get("uses")
+        action, _, ref = uses.partition("@") if isinstance(uses, str) else ("", "", "")
+        inputs = _mapping(_mapping(step).get("with"))
+        if (
+            action not in STEP_INPUTS
+            or set(_mapping(step)) - {"uses", "with"}
+            or set(inputs) - STEP_INPUTS[action]
+        ):
+            raise PublisherError(
+                f"{path}: move the step {step!r} to another workflow, such as ci.yml; "
+                "the skills job runs only checkout and the template's action"
             )
-    return None, []
+        if COMMIT.fullmatch(ref):
+            found.pins[action] = ref
+        if action == ACTION:
+            found.plugins.extend(str(inputs.get("select", "")).split())
+    return found
 
 
-def workflow_text(commit: str, plugins: Iterable[str]) -> str:
-    """The template's `skills.yml`, at `commit`, selecting `plugins` beyond the required."""
+def _workflow_text(commit: str, pins: Mapping[str, str], plugins: Iterable[str]) -> str:
+    """The template's `skills.yml` at `commit`, keeping other actions' `pins`."""
     text = (
         files(__package__)
         .joinpath("workflow-templates/skills.yml")
         .read_text(encoding="utf-8")
         .replace(PLACEHOLDER, commit)
     )
-    choices = [name for name in plugins if name not in REQUIRED_PLUGINS]
+    text = USES.sub(
+        lambda use: (
+            f"{use['lead']}{use['action']}@{pins[use['action']]}"
+            if use["action"] != ACTION and use["action"] in pins
+            else use[0]
+        ),
+        text,
+    )
+    choices = [name for name in dict.fromkeys(plugins) if name not in REQUIRED_PLUGINS]
     if bad := [name for name in choices if not PLUGIN_NAME.fullmatch(name)]:
         raise PublisherError(f"Not plugin names: {', '.join(bad)}")
     if choices:
@@ -108,37 +152,61 @@ def workflow_text(commit: str, plugins: Iterable[str]) -> str:
     return text
 
 
-def renovate_text(current: str | None) -> str | None:
+def _other_checks(root: Path) -> list[Path]:
+    """Workflows other than `skills.yml` that run the template's action."""
+    folder = root / WORKFLOW
+    return [
+        path
+        for path in sorted(folder.parent.glob("*.y*ml"))
+        if path.name != folder.name
+        and re.search(rf"uses:\s*{re.escape(ACTION)}[@/]", path.read_text("utf-8"))
+    ]
+
+
+def _renovate_text(root: Path) -> str | None:
     """The fixed `renovate.json`, or None when it already extends the preset."""
+    if elsewhere := [name for name in RENOVATE_ELSEWHERE if (root / name).exists()]:
+        raise PublisherError(
+            f"{root}: move the Renovate settings in {', '.join(elsewhere)} into "
+            f"{RENOVATE}, then run setup again"
+        )
+    current = _read(root, RENOVATE)
     if current is None:
         data: dict[str, Any] = {"$schema": RENOVATE_SCHEMA, "extends": []}
     else:
-        data = json.loads(current)
+        try:
+            data = json.loads(current)
+        except json.JSONDecodeError as error:
+            raise PublisherError(f"{root / RENOVATE}: invalid JSON: {error}") from error
         if not isinstance(data, dict) or not isinstance(
             data.setdefault("extends", []), list
         ):
-            raise PublisherError(f"{RENOVATE}: expected an object with an extends list")
+            raise PublisherError(
+                f"{root / RENOVATE}: expected an object with an extends list"
+            )
     if RENOVATE_PRESET in data["extends"]:
         return None
     data["extends"].insert(0, RENOVATE_PRESET)
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
-def instruction_files(root: Path) -> dict[str, str]:
+def _instruction_files(root: Path) -> dict[str, str]:
     """Make `CLAUDE.md` only import `AGENTS.md`, moving its text there if it is alone."""
-    agents = read(root / AGENTS)
-    claude = read(root / CLAUDE)
+    agents = _read(root, AGENTS)
+    claude = _read(root, CLAUDE)
     changes = {}
-    if claude != CLAUDE_TEXT:
-        own = (claude or "").strip()
-        if own and own != CLAUDE_TEXT.strip():
+    if claude != IMPORT + "\n":
+        own = "\n".join(
+            line for line in (claude or "").splitlines() if line.strip() != IMPORT
+        ).strip()
+        if own:
             if (agents or "").strip():
                 raise PublisherError(
                     f"{root / CLAUDE}: merge its instructions into {AGENTS}, "
                     "then run setup again"
                 )
             agents = changes[AGENTS] = own + "\n"
-        changes[CLAUDE] = CLAUDE_TEXT
+        changes[CLAUDE] = IMPORT + "\n"
     if not (agents or "").strip():
         raise PublisherError(
             f"{root / AGENTS}: write the repository's contributor instructions"
@@ -152,60 +220,72 @@ def plan(
     """Each shape file that differs from the template's, and the plugins to select.
 
     With `commit`, the workflow runs the template at that commit. Without one, as
-    in CI, any pinned commits pass, since Renovate moves them, and the rest of the
-    workflow must match.
+    in CI, the workflow's own template commit stands, since Renovate moves it.
+    Other actions keep the commits the publisher pins.
     """
-    changes = instruction_files(root)
-    if (renovate := renovate_text(read(root / RENOVATE))) is not None:
+    changes = _instruction_files(root)
+    if (renovate := _renovate_text(root)) is not None:
         changes[RENOVATE] = renovate
     choices = list(plugins)
     # The template runs its own action from its checkout, not at a pin.
     if repository != TEMPLATE_REPOSITORY:
-        path = root / WORKFLOW
-        current = read(path)
-        pinned, selected = (
-            (None, []) if current is None else workflow_settings(path, current)
-        )
-        choices = [*selected, *choices]
-        desired = workflow_text(commit or pinned or ANY_COMMIT, dict.fromkeys(choices))
-        if commit is not None:
-            same = current == desired
-        else:
-            same = current is not None and PINNED.sub("@", current) == PINNED.sub(
-                "@", desired
+        if others := _other_checks(root):
+            raise PublisherError(
+                "Run the template's action only from skills.yml; remove it from "
+                + ", ".join(map(str, others))
+                + ", carrying any select input into skills.yml"
             )
-        if not same:
+        path = root / WORKFLOW
+        current = _read(root, WORKFLOW)
+        found = (
+            _Workflow({}, []) if current is None else _workflow_settings(path, current)
+        )
+        choices = [*found.plugins, *choices]
+        pinned = commit or found.pins.get(ACTION, NO_COMMIT)
+        if (desired := _workflow_text(pinned, found.pins, choices)) != current:
             changes[WORKFLOW] = desired
     return Plan(changes, tuple(dict.fromkeys([*choices, *REQUIRED_PLUGINS])))
 
 
 def apply(
-    root: Path, repository: str, commit: str, plugins: Iterable[str] = ()
+    root: Path,
+    repository: str,
+    commit: str,
+    plugins: Iterable[str] = (),
+    catalog: Catalog | None = None,
 ) -> None:
-    """Write each shape file that differs, then select the plugins."""
-    found = plan(root, repository, commit, plugins)
-    for relative, text in found.files.items():
-        print(f"Updating {relative}")
-        write(root / relative, text)
-    update(root, None, list(found.plugins), apply=True)
+    """Write each shape file that differs and select the plugins, or change nothing."""
+    catalog = published_catalog() if catalog is None else catalog
+    with setup_lock(root):
+        found = plan(root, repository, commit, plugins)
+        # Rendering the settings first rejects unknown plugins before any write.
+        settings = planned_updates(root, catalog, list(found.plugins))
+        for relative, text in {**found.files, **settings}.items():
+            print(f"Updating {relative}")
+            write(root / relative, text)
 
 
-def git(root: Path, *args: str) -> str:
-    return subprocess.run(
-        ["git", "-C", str(root), *args], check=True, capture_output=True, text=True
-    ).stdout.strip()
+def _git(root: Path, *args: str) -> str:
+    try:
+        return subprocess.run(
+            ["git", "-C", str(root), *args], check=True, capture_output=True, text=True
+        ).stdout.strip()
+    except subprocess.CalledProcessError as error:
+        raise PublisherError(
+            f"git {' '.join(args)} failed in {root}: {error.stderr.strip()}"
+        ) from error
 
 
 def template_commit(template: Path) -> str:
     """The template checkout's commit, which must be its remote's current `main`."""
-    git(template, "fetch", "--quiet", "origin", "main")
-    if git(template, "status", "--porcelain"):
+    _git(template, "fetch", "--quiet", "origin", "main")
+    if _git(template, "status", "--porcelain"):
         raise PublisherError(
             f"{template}: commit or discard local changes, so the pin names a "
             "published commit"
         )
-    head = git(template, "rev-parse", "HEAD")
-    main = git(template, "rev-parse", "FETCH_HEAD")
+    head = _git(template, "rev-parse", "HEAD")
+    main = _git(template, "rev-parse", "FETCH_HEAD")
     if head != main:
         raise PublisherError(
             f"{template}: check out origin/main ({main}), so the publisher pins "
@@ -214,11 +294,11 @@ def template_commit(template: Path) -> str:
     return head
 
 
-def repository_name(root: Path) -> str:
+def _repository_name(root: Path) -> str:
     """The repository's name on GitHub, from its origin, else its folder's name."""
     try:
-        url = git(root, "remote", "get-url", "origin")
-    except subprocess.CalledProcessError:
+        url = _git(root, "remote", "get-url", "origin")
+    except PublisherError:
         return root.name
     return url.rstrip("/").removesuffix(".git").rpartition("/")[2] or root.name
 
@@ -240,7 +320,8 @@ def main() -> int:
     try:
         root = args.root.resolve(strict=True)
         commit = template_commit(args.template.resolve(strict=True))
-        apply(root, repository_name(root), commit, args.select)
+        apply(root, _repository_name(root), commit, args.select)
+    # The settings code reports invalid settings files as ValueError and TypeError.
     except (
         RepoStandardsError,
         MarketplaceError,

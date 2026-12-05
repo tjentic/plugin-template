@@ -2,7 +2,6 @@
 
 import argparse
 import re
-import shlex
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -224,10 +223,9 @@ def main() -> int:
         if not update(root, catalog, list(shape.plugins), False):
             drift.append("Client settings must select " + ", ".join(shape.plugins))
         if drift:
-            fix = shlex.join(["setup.sh", str(args.root)])
             raise PluginCheckError(
-                "\n".join(drift)
-                + f"\nRun {fix} from a plugin-template checkout of origin/main."
+                "\n".join(drift) + "\nFrom a plugin-template checkout of origin/main, "
+                "run ./setup.sh with this repository's checkout."
             )
     except (
         RepoStandardsError,
