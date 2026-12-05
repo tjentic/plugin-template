@@ -24,6 +24,7 @@ from repo_standards.plugin_layout import (
     root_problems,
 )
 from repo_standards.plugins import published_catalog
+from repo_standards.publisher import plan
 
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 # A fence may open on a list item and sit indented; a closer may be longer.
@@ -210,18 +211,24 @@ def main() -> int:
     args = parser.parse_args()
     try:
         catalog = published_catalog()
-        report = check(
-            args.root, args.repository_name or args.root.resolve().name, catalog
-        )
+        repository = args.repository_name or args.root.resolve().name
+        report = check(args.root, repository, catalog)
         for warning in report.warnings:
             print(f"warning: {warning}", file=sys.stderr)
-        # A publisher selects the template, so its tasks load where skills are written.
-        selected = list(dict.fromkeys([*args.select, TEMPLATE]))
-        if not update(args.root.resolve(), catalog, selected, False):
-            fix = ["repo-standards", "apply", str(args.root)]
-            for entry in selected:
-                fix.extend(["--select", entry])
-            raise ValueError("Run " + shlex.join(fix))
+        root = args.root.resolve()
+        shape = plan(root, repository, None, args.select)
+        drift = [
+            f"{root / relative}: differs from the template's"
+            for relative in shape.files
+        ]
+        if not update(root, catalog, list(shape.plugins), False):
+            drift.append("Client settings must select " + ", ".join(shape.plugins))
+        if drift:
+            fix = shlex.join(["setup.sh", str(args.root)])
+            raise PluginCheckError(
+                "\n".join(drift)
+                + f"\nRun {fix} from a plugin-template checkout of origin/main."
+            )
     except (
         RepoStandardsError,
         MarketplaceError,

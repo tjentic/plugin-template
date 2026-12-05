@@ -92,19 +92,23 @@ def update(
     for relative, body in updates.items():
         print(("Updating " if apply else "Update required in ") + relative)
         if apply:
-            path = root / relative
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with NamedTemporaryFile(dir=path.parent, delete=False) as output:
-                temporary = Path(output.name)
-                try:
-                    output.write(body.encode("utf-8"))
-                    output.close()
-                    if path.exists():
-                        temporary.chmod(path.stat().st_mode)
-                    temporary.replace(path)
-                finally:
-                    temporary.unlink(missing_ok=True)
+            write(root / relative, body)
     return apply or not updates
+
+
+def write(path: Path, body: str) -> None:
+    """Replace a file in one step, keeping its mode, so a failure leaves the old one."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=path.parent, delete=False) as output:
+        temporary = Path(output.name)
+        try:
+            output.write(body.encode("utf-8"))
+            output.close()
+            if path.exists():
+                temporary.chmod(path.stat().st_mode)
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
 def main() -> int:
