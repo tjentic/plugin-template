@@ -6,6 +6,7 @@ import os
 import shlex
 import subprocess
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory, gettempdir
 
@@ -68,10 +69,17 @@ def update(
 
 
 def planned_updates(
-    root: Path, catalog: Catalog | None, selected: list[str], workflow: bool = False
+    root: Path,
+    catalog: Catalog | None,
+    selected: list[str],
+    workflow: bool = False,
+    planned: Iterable[str] = (),
 ) -> dict[str, str]:
-    """Each settings file the selection changes, with its new text; writes nothing."""
-    paths = project_paths(root)
+    """Each settings file the selection changes, with its new text; writes nothing.
+
+    `planned` names files about to be written, which detection counts as present.
+    """
+    paths = [*project_paths(root), *planned]
     required = required_entries(paths, catalog, selected)
     if required:
         print(
@@ -112,11 +120,17 @@ def write(path: Path, body: str) -> None:
         try:
             output.write(body.encode("utf-8"))
             output.close()
-            if path.exists():
-                temporary.chmod(path.stat().st_mode)
+            temporary.chmod(path.stat().st_mode if path.exists() else _new_file_mode())
             temporary.replace(path)
         finally:
             temporary.unlink(missing_ok=True)
+
+
+def _new_file_mode() -> int:
+    """The mode the process's umask gives a new file, as `open` would."""
+    mask = os.umask(0)
+    os.umask(mask)
+    return 0o666 & ~mask
 
 
 def setup_lock(root: Path) -> FileLock:

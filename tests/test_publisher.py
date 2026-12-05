@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 from collections.abc import Callable
@@ -6,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from repo_standards.cli import write
 from repo_standards.publisher import (
     AGENTS,
     CLAUDE,
@@ -129,7 +131,7 @@ def test_plan_without_a_commit_accepts_the_pinned_one(publisher: Path) -> None:
     [
         (CLAUDE, ""),
         (RENOVATE, '{"extends": ["config:recommended"]}\n'),
-        (WORKFLOW, "name: Plugin\non: [push]\njobs:\n  skills: {}\n"),
+        (WORKFLOW, "name: Plugin\njobs:\n  skills: {}\n"),
         (".claude/settings.json", "{}\n"),
     ],
 )
@@ -196,6 +198,8 @@ def test_plan_leaves_two_instruction_files_to_a_person(publisher: Path) -> None:
     "jobs",
     [
         "  skills: {}\n  checks: {}\n",
+        "  skills:\n    name: Check skills\n",
+        "  skills:\n    uses: tjentic/plugin-template/.github/workflows/x.yml@main\n",
         "  skills:\n    steps:\n      - run: uv run pytest\n",
         (
             "  skills:\n    steps:\n      - uses: tjentic/plugin-template@main\n"
@@ -207,7 +211,7 @@ def test_plan_refuses_a_workflow_it_would_cut(publisher: Path, jobs: str) -> Non
     path = publisher / WORKFLOW
     path.parent.mkdir(parents=True)
     path.write_text("jobs:\n" + jobs, encoding="utf-8")
-    with pytest.raises(PublisherError, match="move the"):
+    with pytest.raises(PublisherError, match="move"):
         plan(publisher, "sample-standards", COMMIT)
 
 
@@ -258,3 +262,76 @@ def test_template_commit_refuses_uncommitted_changes(template: Path) -> None:
 def test_template_commit_reports_git_s_reason(tmp_path: Path) -> None:
     with pytest.raises(PublisherError, match="not a git repository"):
         template_commit(tmp_path)
+
+
+def test_plan_refuses_a_trigger_it_would_drop(publisher: Path) -> None:
+    apply(publisher, "sample-standards", COMMIT)
+    path = publisher / WORKFLOW
+    path.write_text(
+        read(path).replace("merge_group]", "merge_group, schedule]"), encoding="utf-8"
+    )
+    with pytest.raises(PublisherError, match="move what"):
+        plan(publisher, "sample-standards", COMMIT)
+
+
+def test_plan_treats_an_empty_select_as_none(publisher: Path) -> None:
+    apply(publisher, "sample-standards", COMMIT)
+    path = publisher / WORKFLOW
+    path.write_text(read(path) + "        with:\n          select:\n", encoding="utf-8")
+    assert plan(publisher, "sample-standards", COMMIT).plugins == ("template", "python")
+
+
+@pytest.mark.parametrize(
+    ("uses", "found"),
+    [
+        (f'"tjentic/plugin-template@{COMMIT}"', True),
+        (f"TJentic/Plugin-Template@{COMMIT}", True),
+        (f"actions/checkout@{COMMIT} # tjentic/plugin-template@{COMMIT}", False),
+    ],
+)
+def test_plan_finds_the_action_in_another_workflow_by_its_yaml(
+    publisher: Path, uses: str, found: bool
+) -> None:
+    path = publisher / ".github/workflows/ci.yml"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        f"jobs:\n  a:\n    steps:\n      - uses: {uses}\n", encoding="utf-8"
+    )
+    if found:
+        with pytest.raises(PublisherError, match="only from skills.yml"):
+            plan(publisher, "sample-standards", COMMIT)
+    else:
+        plan(publisher, "sample-standards", COMMIT)
+
+
+def test_apply_writes_nothing_when_a_folder_is_a_file(publisher: Path) -> None:
+    (publisher / ".claude").write_text("", encoding="utf-8")
+    before = snapshot(publisher)
+    with pytest.raises(PublisherError, match="expected a folder"):
+        apply(publisher, "sample-standards", COMMIT)
+    assert snapshot(publisher) == before
+
+
+def test_apply_restores_the_files_it_wrote_when_a_write_fails(
+    publisher: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (publisher / CLAUDE).write_text("# Old\n", encoding="utf-8")
+    (publisher / AGENTS).unlink()
+    before = snapshot(publisher)
+
+    def fail_on_settings(path: Path, body: str) -> None:
+        if path.name == "settings.json":
+            raise PermissionError(path)
+        write(path, body)
+
+    monkeypatch.setattr("repo_standards.publisher.write", fail_on_settings)
+    with pytest.raises(PermissionError):
+        apply(publisher, "sample-standards", COMMIT)
+    assert snapshot(publisher) == before
+
+
+def test_apply_creates_files_with_the_umask_s_mode(publisher: Path) -> None:
+    apply(publisher, "sample-standards", COMMIT)
+    mask = os.umask(0)
+    os.umask(mask)
+    assert (publisher / RENOVATE).stat().st_mode & 0o777 == 0o666 & ~mask
