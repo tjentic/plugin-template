@@ -76,8 +76,72 @@ class Plan:
 class _Workflow:
     """What a publisher's `skills.yml` carries over: its action pins and plugins."""
 
-    pins: dict[str, str]
-    plugins: list[str]
+    pins: Mapping[str, str]
+    plugins: tuple[str, ...]
+
+    @classmethod
+    def read(cls, path: Path, text: str) -> _Workflow:
+        """Read a `skills.yml`, refusing anything setup would drop."""
+        try:
+            document = yaml.safe_load(text)
+        except yaml.YAMLError as error:
+            raise PublisherError(f"{path}: invalid YAML: {error}") from error
+        jobs = _mapping(_mapping(document).get("jobs"))
+        if extra := sorted(set(jobs) - {"skills"}):
+            raise PublisherError(
+                f"{path}: move the jobs {', '.join(extra)} to another workflow, "
+                "such as ci.yml, and keep their names, since rulesets require them; "
+                "this file holds only the template's skills job"
+            )
+        steps = _mapping(jobs.get("skills")).get("steps")
+        pins: dict[str, str] = {}
+        plugins: list[str] = []
+        for step in steps if isinstance(steps, list) else []:
+            fields = _mapping(step)
+            uses = fields.get("uses")
+            action, _, ref = uses.partition("@") if isinstance(uses, str) else ("",) * 3
+            inputs = _mapping(fields.get("with"))
+            if (
+                action not in STEP_INPUTS
+                or set(fields) - {"uses", "with"}
+                or set(inputs) - STEP_INPUTS[action]
+            ):
+                raise PublisherError(
+                    f"{path}: move the step {step!r} to another workflow, such as "
+                    "ci.yml; the skills job runs only checkout and the template's "
+                    "action"
+                )
+            if COMMIT.fullmatch(ref):
+                pins[action] = ref
+            if action == ACTION:
+                plugins.extend(str(inputs.get("select", "")).split())
+        return cls(pins, tuple(plugins))
+
+    def text(self, commit: str, plugins: Iterable[str]) -> str:
+        """The template's `skills.yml` at `commit`, keeping this file's other pins."""
+        template = (
+            files(__package__)
+            .joinpath("workflow-templates/skills.yml")
+            .read_text(encoding="utf-8")
+            .replace(PLACEHOLDER, commit)
+        )
+        rendered = USES.sub(
+            lambda use: (
+                f"{use['lead']}{use['action']}@{self.pins[use['action']]}"
+                if use["action"] != ACTION and use["action"] in self.pins
+                else use[0]
+            ),
+            template,
+        )
+        choices = [
+            name for name in dict.fromkeys(plugins) if name not in REQUIRED_PLUGINS
+        ]
+        if bad := [name for name in choices if not PLUGIN_NAME.fullmatch(name)]:
+            raise PublisherError(f"Not plugin names: {', '.join(bad)}")
+        if choices:
+            rendered += "        with:\n          select: |\n"
+            rendered += "".join(f"            {name}\n" for name in choices)
+        return rendered
 
 
 def _read(root: Path, relative: str) -> str | None:
@@ -87,69 +151,16 @@ def _read(root: Path, relative: str) -> str | None:
     ):
         raise PublisherError(f"{path}: expected a file in the repository, not a link")
     try:
-        return path.read_text(encoding="utf-8-sig")
+        text = path.read_text(encoding="utf-8-sig")
     except FileNotFoundError:
         return None
+    else:
+        return text
 
 
 def _mapping(value: object) -> dict[str, Any]:
+    """A YAML mapping, or an empty one for any other value."""
     return value if isinstance(value, dict) else {}
-
-
-def _workflow_settings(path: Path, text: str) -> _Workflow:
-    """Read the pins and plugins of a `skills.yml`, refusing what setup would drop."""
-    jobs = _mapping(_mapping(yaml.safe_load(text)).get("jobs"))
-    if extra := sorted(set(jobs) - {"skills"}):
-        raise PublisherError(
-            f"{path}: move the jobs {', '.join(extra)} to another workflow, such as "
-            "ci.yml, and keep their names, since rulesets require them; this file "
-            "holds only the template's skills job"
-        )
-    steps = _mapping(jobs.get("skills")).get("steps")
-    found = _Workflow({}, [])
-    for step in steps if isinstance(steps, list) else []:
-        uses = _mapping(step).get("uses")
-        action, _, ref = uses.partition("@") if isinstance(uses, str) else ("", "", "")
-        inputs = _mapping(_mapping(step).get("with"))
-        if (
-            action not in STEP_INPUTS
-            or set(_mapping(step)) - {"uses", "with"}
-            or set(inputs) - STEP_INPUTS[action]
-        ):
-            raise PublisherError(
-                f"{path}: move the step {step!r} to another workflow, such as ci.yml; "
-                "the skills job runs only checkout and the template's action"
-            )
-        if COMMIT.fullmatch(ref):
-            found.pins[action] = ref
-        if action == ACTION:
-            found.plugins.extend(str(inputs.get("select", "")).split())
-    return found
-
-
-def _workflow_text(commit: str, pins: Mapping[str, str], plugins: Iterable[str]) -> str:
-    """The template's `skills.yml` at `commit`, keeping other actions' `pins`."""
-    text = (
-        files(__package__)
-        .joinpath("workflow-templates/skills.yml")
-        .read_text(encoding="utf-8")
-        .replace(PLACEHOLDER, commit)
-    )
-    text = USES.sub(
-        lambda use: (
-            f"{use['lead']}{use['action']}@{pins[use['action']]}"
-            if use["action"] != ACTION and use["action"] in pins
-            else use[0]
-        ),
-        text,
-    )
-    choices = [name for name in dict.fromkeys(plugins) if name not in REQUIRED_PLUGINS]
-    if bad := [name for name in choices if not PLUGIN_NAME.fullmatch(name)]:
-        raise PublisherError(f"Not plugin names: {', '.join(bad)}")
-    if choices:
-        text += "        with:\n          select: |\n"
-        text += "".join(f"            {name}\n" for name in choices)
-    return text
 
 
 def _other_checks(root: Path) -> list[Path]:
@@ -237,12 +248,10 @@ def plan(
             )
         path = root / WORKFLOW
         current = _read(root, WORKFLOW)
-        found = (
-            _Workflow({}, []) if current is None else _workflow_settings(path, current)
-        )
+        found = _Workflow({}, ()) if current is None else _Workflow.read(path, current)
         choices = [*found.plugins, *choices]
         pinned = commit or found.pins.get(ACTION, NO_COMMIT)
-        if (desired := _workflow_text(pinned, found.pins, choices)) != current:
+        if (desired := found.text(pinned, choices)) != current:
             changes[WORKFLOW] = desired
     return Plan(changes, tuple(dict.fromkeys([*choices, *REQUIRED_PLUGINS])))
 
@@ -259,7 +268,11 @@ def apply(
     with setup_lock(root):
         found = plan(root, repository, commit, plugins)
         # Rendering the settings first rejects unknown plugins before any write.
-        settings = planned_updates(root, catalog, list(found.plugins))
+        try:
+            settings = planned_updates(root, catalog, list(found.plugins))
+        # The settings code reports an unreadable settings file this way.
+        except (ValueError, TypeError, TOMLKitError) as error:
+            raise PublisherError(str(error)) from error
         for relative, text in {**found.files, **settings}.items():
             print(f"Updating {relative}")
             write(root / relative, text)
@@ -267,13 +280,15 @@ def apply(
 
 def _git(root: Path, *args: str) -> str:
     try:
-        return subprocess.run(
+        result = subprocess.run(
             ["git", "-C", str(root), *args], check=True, capture_output=True, text=True
-        ).stdout.strip()
+        )
     except subprocess.CalledProcessError as error:
         raise PublisherError(
             f"git {' '.join(args)} failed in {root}: {error.stderr.strip()}"
         ) from error
+    else:
+        return result.stdout.strip()
 
 
 def template_commit(template: Path) -> str:
@@ -321,17 +336,7 @@ def main() -> int:
         root = args.root.resolve(strict=True)
         commit = template_commit(args.template.resolve(strict=True))
         apply(root, _repository_name(root), commit, args.select)
-    # The settings code reports invalid settings files as ValueError and TypeError.
-    except (
-        RepoStandardsError,
-        MarketplaceError,
-        ValueError,
-        TypeError,
-        OSError,
-        TOMLKitError,
-        yaml.YAMLError,
-        subprocess.CalledProcessError,
-    ) as error:
+    except (RepoStandardsError, MarketplaceError) as error:
         print(error, file=sys.stderr)
         return 1
     return 0
