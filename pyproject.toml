@@ -28,4 +28,4 @@ build-backend = "uv_build"
 module-name = "repo_standards"
 
 [tool.uv.sources]
-marketplace = { git = "https://github.com/tjentic/marketplace.git", rev = "fd51f564f585030c7035fc9304a2d7931d82cbb9" }
+marketplace = { git = "https://github.com/tjentic/marketplace.git", rev = "4e1c9c326548377931e2239781f023c8e901f58d" }
