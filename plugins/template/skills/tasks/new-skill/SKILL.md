@@ -10,15 +10,13 @@ description: Use when creating a skill in a TJentic plugin, to choose its publis
 3. **Place it.** A convention, a rule work follows, goes in `plugins/<plugin>/skills/conventions/<name>/SKILL.md`, opens with `Owns …` and ends with `## Check`. A task, a procedure that needs judgement such as review or design, goes in `plugins/<plugin>/skills/tasks/<name>/SKILL.md`. List each folder the plugin uses in both `plugins/<plugin>/.claude-plugin/plugin.json` and `plugins/<plugin>/.codex-plugin/plugin.json`: `"skills": ["./skills/conventions/", "./skills/tasks/"]`. Give each plugin in a publisher its own folder under `plugins/`.
 4. **Write it.** The frontmatter holds `name`, equal to the folder, and a `description` of when the skill applies. Write the text as [template:writing](../../conventions/writing/SKILL.md) says. Give each convention its own skill, named by its subject, such as `rust:error-handling`, and write it there in full with its Check after it: that `SKILL.md` is the rule's only home, linking only sibling skills and files in its own folder. Ship a task's deterministic steps as `scripts/` beside its `SKILL.md`; anything that changes how the agent runs belongs in the harness. End every skill with a `## Check`, and give it a row in the README's skills table when the README has one.
 5. **Cover a language.** A language repository publishes a convention for each of code-style, naming, project-layout, domain-design, error-handling, testing, toolchain and dependency-selection; the checker warns about each one missing.
-6. **Select the repository's standards** for its implementation, and `template` itself, with the template's command, run from the template root five folders above this skill. Check that a fresh contributor session receives a selected convention and that an unrelated consumer keeps its own plugin selections.
+6. **Set up the repository** with `setup.sh`, or `setup.ps1` on Windows, from a checkout of this template at `origin/main`, five folders above this skill. Add `--select <plugin>` only for a plugin the repository's files don't show it needs. Check that a fresh contributor session receives a selected convention.
 
    ```sh
-   uv run --isolated --locked --project "$template_root" repo-standards apply "$repo" --workflow
-   uv run --isolated --locked --project "$template_root" repo-standards apply "$repo" --select template
+   "$template_root/setup.sh" "$repo"
    ```
 
-7. **Add CI.** A new plugin repository installs the [consumer CI workflow](assets/check-plugin.yml) in `.github/workflows/`. One that already checks its plugin keeps its workflow and updates the pinned action.
-8. **Check it.** Run the [package checker](scripts/check_skills.py) against the target with this template's locked uv project; it enforces the layout, frontmatter, names, manifests, one-home links, the `template` selection, and no harness names in a generic plugin. Install the candidate in a disposable consumer, find its qualified name in Codex's skill picker and Claude Code's slash commands, then invoke it and check that the host receives its body. For a renamed skill, update installation examples and check an unselected consumer.
+7. **Check it.** Run the [package checker](scripts/check_skills.py) against the target with this template's locked uv project; it enforces the layout, frontmatter, names, manifests, one-home links, the publisher's shape, and no harness names in a generic plugin. Install the candidate in a disposable consumer, find its qualified name in Codex's skill picker and Claude Code's slash commands, then invoke it and check that the host receives its body. For a renamed skill, update installation examples and check an unselected consumer.
 
 ## Check
 

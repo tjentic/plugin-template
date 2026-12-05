@@ -6,6 +6,7 @@ import os
 import shlex
 import subprocess
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory, gettempdir
 
@@ -59,7 +60,26 @@ def update(
     apply: bool,
     workflow: bool = False,
 ) -> bool:
-    paths = project_paths(root)
+    updates = planned_updates(root, catalog, selected, workflow)
+    for relative, body in updates.items():
+        print(("Updating " if apply else "Update required in ") + relative)
+        if apply:
+            write(root / relative, body)
+    return apply or not updates
+
+
+def planned_updates(
+    root: Path,
+    catalog: Catalog | None,
+    selected: list[str],
+    workflow: bool = False,
+    planned: Iterable[str] = (),
+) -> dict[str, str]:
+    """Each settings file the selection changes, with its new text; writes nothing.
+
+    `planned` names files about to be written, which detection counts as present.
+    """
+    paths = [*project_paths(root), *planned]
     required = required_entries(paths, catalog, selected)
     if required:
         print(
@@ -89,22 +109,36 @@ def update(
             raise ValueError(
                 f"Existing workflow at {path} differs. Merge the standards job into it."
             )
-    for relative, body in updates.items():
-        print(("Updating " if apply else "Update required in ") + relative)
-        if apply:
-            path = root / relative
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with NamedTemporaryFile(dir=path.parent, delete=False) as output:
-                temporary = Path(output.name)
-                try:
-                    output.write(body.encode("utf-8"))
-                    output.close()
-                    if path.exists():
-                        temporary.chmod(path.stat().st_mode)
-                    temporary.replace(path)
-                finally:
-                    temporary.unlink(missing_ok=True)
-    return apply or not updates
+    return updates
+
+
+def write(path: Path, body: str) -> None:
+    """Replace a file in one step, keeping its mode, so a failure leaves the old one."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=path.parent, delete=False) as output:
+        temporary = Path(output.name)
+        try:
+            output.write(body.encode("utf-8"))
+            output.close()
+            temporary.chmod(path.stat().st_mode if path.exists() else _new_file_mode())
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def _new_file_mode() -> int:
+    """The mode the process's umask gives a new file, as `open` would."""
+    mask = os.umask(0)
+    os.umask(mask)
+    return 0o666 & ~mask
+
+
+def setup_lock(root: Path) -> FileLock:
+    """Serialise setup runs at one root, so each keeps the other's selections."""
+    lock = Path(gettempdir()) / (
+        "repo-standards-" + hashlib.sha256(os.fsencode(root)).hexdigest() + ".lock"
+    )
+    return FileLock(str(lock), timeout=20)
 
 
 def main() -> int:
@@ -125,13 +159,7 @@ def main() -> int:
     try:
         root = args.root.resolve(strict=True)
         if args.mode == "apply":
-            # Concurrent setup runs at this root must preserve each other's selections.
-            lock = Path(gettempdir()) / (
-                "repo-standards-"
-                + hashlib.sha256(os.fsencode(root)).hexdigest()
-                + ".lock"
-            )
-            with FileLock(str(lock), timeout=20):
+            with setup_lock(root):
                 update(root, None, args.select, True, args.workflow)
         elif not update(root, None, args.select, False, args.workflow):
             print(
