@@ -80,11 +80,13 @@ def test_published_identity(
 def test_python_hook_requires_project_plugins(
     tmp_path: Path,
     make_plugin: Callable[..., Path],
+    publisher_files: Callable[[Path], None],
     claude_enabled: bool | None,
     codex_enabled: bool | None,
     valid: bool,
 ) -> None:
     make_plugin(tmp_path, "sample", ["tasks/run"])
+    publisher_files(tmp_path)
     template = {"template@tjentic": True}
     hooks = tmp_path / "hooks"
     hooks.mkdir()
@@ -474,11 +476,14 @@ def test_command_requires_the_publisher_to_select_the_template(
     tmp_path: Path,
     make_plugin: Callable[..., Path],
     select_template: Callable[..., None],
+    publisher_files: Callable[[Path], None],
     selected: bool,
 ) -> None:
     make_plugin(tmp_path, "sample", ["conventions/testing"])
     if selected:
         select_template(tmp_path)
+    else:
+        publisher_files(tmp_path)
     result = subprocess.run(
         [sys.executable, str(SCRIPT), str(tmp_path), "--repository-name", "sample"],
         capture_output=True,
@@ -488,7 +493,7 @@ def test_command_requires_the_publisher_to_select_the_template(
     )
     assert (result.returncode == 0) == selected, result.stderr
     if not selected:
-        assert result.stderr.count("--select template") == 1
+        assert "setup.sh" in result.stderr
 
 
 @pytest.mark.parametrize(
