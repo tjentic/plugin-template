@@ -182,7 +182,7 @@ wheels = [
 [[package]]
 name = "marketplace"
 version = "0.1.0"
-source = { git = "https://github.com/tjentic/marketplace.git?rev=6c5f9c0383359dcd0dc6e1949c2a4457638da743#6c5f9c0383359dcd0dc6e1949c2a4457638da743" }
+source = { git = "https://github.com/tjentic/marketplace.git?rev=487ee9c41230b1a3c111372623f26dbb97336db9#487ee9c41230b1a3c111372623f26dbb97336db9" }
 dependencies = [
     { name = "pydantic" },
 ]
@@ -468,7 +468,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "filelock", specifier = ">=4,<5" },
-    { name = "marketplace", git = "https://github.com/tjentic/marketplace.git?rev=6c5f9c0383359dcd0dc6e1949c2a4457638da743" },
+    { name = "marketplace", git = "https://github.com/tjentic/marketplace.git?rev=487ee9c41230b1a3c111372623f26dbb97336db9" },
     { name = "pyyaml", specifier = ">=6.0.3,<7" },
     { name = "tomlkit", specifier = ">=0.13,<1" },
 ]
