@@ -1,6 +1,6 @@
 ---
 name: new-skill
-description: Use when creating a skill in a TJentic plugin, to choose its published name and verify that Claude Code and Codex can load it.
+description: "Use when creating a skill in a TJentic plugin: placing and naming its SKILL.md, writing its description, and checking that Claude Code and Codex load it."
 ---
 
 # Create a skill

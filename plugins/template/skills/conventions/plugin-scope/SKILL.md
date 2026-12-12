@@ -1,6 +1,6 @@
 ---
 name: plugin-scope
-description: Use when deciding whether something is a standard at all, which publisher repository or plugin a new or changed standard, skill or rule belongs in, and whether it holds everywhere that plugin loads.
+description: Use when adding or moving a rule, skill or standard, to decide whether it is a standard at all, which publisher and plugin own it, and whether it holds everywhere that plugin loads.
 ---
 
 # Plugin scope

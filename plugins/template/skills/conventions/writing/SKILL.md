@@ -1,6 +1,6 @@
 ---
 name: writing
-description: Use when writing or editing the text of a skill, or reviewing it for length.
+description: Use when writing, editing or reviewing any SKILL.md text, including its description, or checking a skill's length.
 ---
 
 # Writing a skill

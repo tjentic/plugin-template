@@ -1,6 +1,6 @@
 ---
 name: update-skill
-description: Use when changing, moving, renaming or removing a skill in a TJentic plugin, keeping its plugin's purpose, one home per rule and every link to it.
+description: Use when changing, moving, renaming or removing a skill in a TJentic plugin, including its description, rules or links.
 ---
 
 # Update a skill
