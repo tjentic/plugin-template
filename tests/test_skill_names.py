@@ -402,6 +402,8 @@ def test_check_allows_only_name_description_and_metadata_in_frontmatter(
         ("metadata:", "metadata is a mapping"),
         ("metadata:\n  always-on: yes", "metadata.always-on is true or false"),
         ("metadata:\n  always-on: on", "metadata.always-on is true or false"),
+        ("metadata:\n  always-on: true#draft", "metadata.always-on is true or false"),
+        ("metadata:\n  always-on: '\"true\"'", "metadata.always-on is true or false"),
         ("metadata:\n  on: true", "metadata holds only always-on, not True"),
         (
             "metadata:\n  1: a\n  owner: b",
@@ -425,14 +427,24 @@ def test_check_names_the_file_of_metadata_it_refuses(
     assert failures(tmp_path, catalog) == [f"{path}: {problem}"]
 
 
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        "metadata:\n  always-on: true",
+        "metadata:\n  always-on: false",
+        'metadata:\n  always-on: "true"',
+        "metadata: {always-on: true}",
+        "metadata:\n  always-on: true  # every reply",
+    ],
+)
 def test_check_accepts_a_skill_marked_always_on(
-    tmp_path: Path, make_plugin: Callable[..., Path], catalog: Catalog
+    tmp_path: Path, make_plugin: Callable[..., Path], catalog: Catalog, metadata: str
 ) -> None:
     plugin = make_plugin(tmp_path, "sample", ["conventions/testing"])
     path = plugin / "skills/conventions/testing/SKILL.md"
     path.write_text(
-        "---\nname: testing\ndescription: Use for tests.\n"
-        'metadata:\n  always-on: "true"\n---\nTest it.\n',
+        f"---\nname: testing\ndescription: Use for tests.\n{metadata}\n---\n"
+        "Test it.\n\n    always-on: yes\n",
         encoding="utf-8",
     )
     assert check(tmp_path, "sample", catalog).identities == ["sample:testing"]

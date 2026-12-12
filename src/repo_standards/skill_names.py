@@ -47,16 +47,19 @@ class Report:
     warnings: list[str]
 
 
-def frontmatter(path: Path) -> dict[str, object]:
-    text = path.read_text(encoding="utf-8")
-    lines = text.splitlines()
+def frontmatter_text(path: Path) -> tuple[str, list[str]]:
+    """The YAML between a skill's `---` lines, and the lines after them."""
+    lines = path.read_text(encoding="utf-8").splitlines()
     if not lines or lines[0] != "---" or "---" not in lines[1:]:
         raise ValueError(f"{path}: missing YAML frontmatter")
     end = lines.index("---", 1)
-    fields = yaml.safe_load("\n".join(lines[1:end]))
-    if not isinstance(fields, dict) or not any(
-        line.strip() for line in lines[end + 1 :]
-    ):
+    return "\n".join(lines[1:end]), lines[end + 1 :]
+
+
+def frontmatter(path: Path) -> dict[str, object]:
+    text, body = frontmatter_text(path)
+    fields = yaml.safe_load(text)
+    if not isinstance(fields, dict) or not any(line.strip() for line in body):
         raise ValueError(f"{path}: expected skill metadata and instructions")
     return fields
 
@@ -91,15 +94,12 @@ def is_language_repository(catalog: Catalog, repository: str) -> bool:
     )
 
 
-ALWAYS_ON = re.compile(r"^\s+always-on:(.*)$", re.MULTILINE)
-
-
 def metadata_problems(path: Path, metadata: object) -> list[str]:
     """A skill's metadata may only mark it always-on, which puts its text in every
     agent's instructions where the agent's tooling reads the mark.
 
-    The mark is written `true` or `false`, plain or quoted: YAML 1.1 also reads `yes`
-    and `on` as true, and a YAML 1.2 reader doesn't.
+    The mark is the scalar `true` or `false`, plain or quoted, as written: YAML 1.1
+    also reads `yes` and `on` as true, and a YAML 1.2 reader doesn't.
     """
     if not isinstance(metadata, dict):
         return [f"{path}: metadata is a mapping"]
@@ -108,12 +108,10 @@ def metadata_problems(path: Path, metadata: object) -> list[str]:
         problems.append(
             f"{path}: metadata holds only always-on, not " + ", ".join(extra)
         )
-    written = [
-        value.split("#")[0].strip().strip("\"'")
-        for value in ALWAYS_ON.findall(path.read_text(encoding="utf-8"))
-    ]
-    if "always-on" in metadata and written not in (["true"], ["false"]):
-        problems.append(f"{path}: metadata.always-on is true or false")
+    if "always-on" in metadata:
+        written = yaml.load(frontmatter_text(path)[0], Loader=yaml.BaseLoader)
+        if written["metadata"].get("always-on") not in ("true", "false"):
+            problems.append(f"{path}: metadata.always-on is true or false")
     return problems
 
 
