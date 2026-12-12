@@ -12,7 +12,8 @@ import yaml
 from marketplace.catalog import Catalog
 from marketplace.errors import MarketplaceError
 from ruamel.yaml import YAML
-from ruamel.yaml.constructor import DuplicateKeyError
+from ruamel.yaml.error import YAMLError as RuamelError
+from ruamel.yaml.nodes import MappingNode, SequenceNode
 from tomlkit.exceptions import TOMLKitError
 
 from repo_standards.cli import update
@@ -116,15 +117,24 @@ def is_language_repository(catalog: Catalog, repository: str) -> bool:
     )
 
 
-def _written(path: Path, *, repeats: bool = False) -> object:
-    """The frontmatter as written: every scalar a string, and no merge key expanded.
-
-    A repeated key raises `DuplicateKeyError`, since readers differ on which value it
-    keeps, unless `repeats` allows it, keeping the first.
-    """
+def _written(path: Path) -> tuple[object, list[str]]:
+    """The frontmatter as written, every scalar a string and no merge key expanded, and
+    each key a mapping in it names twice, since readers differ on which value it keeps.
+    The mapping keeps a repeated key's first value."""
+    text = _frontmatter_text(path)[0]
     reader = YAML(typ="base", pure=True)
-    reader.allow_duplicate_keys = repeats
-    return reader.load(_frontmatter_text(path)[0])
+    reader.allow_duplicate_keys = True
+    repeated: set[str] = set()
+    nodes = [reader.compose(text)]
+    while nodes:
+        node = nodes.pop()
+        if isinstance(node, MappingNode):
+            keys = [str(key.value) for key, _ in node.value]
+            repeated.update(key for key in keys if keys.count(key) > 1)
+            nodes.extend(value for _, value in node.value)
+        elif isinstance(node, SequenceNode):
+            nodes.extend(node.value)
+    return reader.load(text), sorted(repeated)
 
 
 def _metadata_problems(path: Path, metadata: object) -> list[str]:
@@ -154,13 +164,11 @@ def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> li
         return [str(error)]
     problems: list[str] = []
     try:
-        written = _written(path)
-    except DuplicateKeyError as error:
-        key = re.search(r'duplicate key "([^"]*)"', str(error.problem))
-        problems.append(
-            f"{path}: frontmatter repeats {key.group(1) if key else 'a key'}"
-        )
-        written = _written(path, repeats=True)
+        written, repeated = _written(path)
+    except RuamelError as error:
+        return [f"{path}: cannot read the frontmatter: {error}"]
+    if repeated:
+        problems.append(f"{path}: frontmatter repeats " + ", ".join(repeated))
     if not isinstance(written, dict):
         written = {}
     if extra := sorted(set(written) - {"name", "description", "metadata"}):
