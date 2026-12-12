@@ -12,8 +12,8 @@ import yaml
 from marketplace.catalog import Catalog
 from marketplace.errors import MarketplaceError
 from ruamel.yaml import YAML
+from ruamel.yaml.error import MarkedYAMLError
 from ruamel.yaml.error import YAMLError as RuamelError
-from ruamel.yaml.nodes import MappingNode, SequenceNode
 from tomlkit.exceptions import TOMLKitError
 
 from repo_standards.cli import update
@@ -39,6 +39,8 @@ TRIGGER = re.compile(r"Use when (?!(?:some|any|no|every)thing\b)(?:\w+-)*\w+ing\
 # Claude Code drops descriptions when its skill listing outgrows its budget.
 DESCRIPTION_LIMIT = 250
 TEMPLATE = "template"
+# YAML 1.2 keeps `yes` and `on` as strings, and refuses a key named twice in a mapping.
+READER = YAML(typ="safe", pure=True)
 
 
 class PluginCheckError(RepoStandardsError):
@@ -53,19 +55,22 @@ class Report:
     warnings: list[str]
 
 
-def _frontmatter_text(path: Path) -> tuple[str, list[str]]:
-    """The YAML between a skill's `---` lines, and the lines after them."""
-    lines = path.read_text(encoding="utf-8").splitlines()
+def frontmatter(path: Path) -> dict[object, object]:
+    text = path.read_text(encoding="utf-8")
+    lines = text.splitlines()
     if not lines or lines[0] != "---" or "---" not in lines[1:]:
         raise ValueError(f"{path}: missing YAML frontmatter")
     end = lines.index("---", 1)
-    return "\n".join(lines[1:end]), lines[end + 1 :]
-
-
-def frontmatter(path: Path) -> dict[str, object]:
-    text, body = _frontmatter_text(path)
-    fields = yaml.safe_load(text)
-    if not isinstance(fields, dict) or not any(line.strip() for line in body):
+    try:
+        fields = READER.load("\n".join(lines[1:end]))
+    except MarkedYAMLError as error:
+        line = error.problem_mark.line + 2 if error.problem_mark else 1
+        raise ValueError(f"{path}:{line}: {error.problem}") from error
+    except RuamelError as error:
+        raise ValueError(f"{path}: {error}") from error
+    if not isinstance(fields, dict) or not any(
+        line.strip() for line in lines[end + 1 :]
+    ):
         raise ValueError(f"{path}: expected skill metadata and instructions")
     return fields
 
@@ -117,41 +122,19 @@ def is_language_repository(catalog: Catalog, repository: str) -> bool:
     )
 
 
-def _written(path: Path) -> tuple[object, list[str]]:
-    """The frontmatter as written, every scalar a string and no merge key expanded, and
-    each key a mapping in it names twice, since readers differ on which value it keeps.
-    The mapping keeps a repeated key's first value."""
-    text = _frontmatter_text(path)[0]
-    reader = YAML(typ="base", pure=True)
-    reader.allow_duplicate_keys = True
-    repeated: set[str] = set()
-    nodes = [reader.compose(text)]
-    while nodes:
-        node = nodes.pop()
-        if isinstance(node, MappingNode):
-            keys = [str(key.value) for key, _ in node.value]
-            repeated.update(key for key in keys if keys.count(key) > 1)
-            nodes.extend(value for _, value in node.value)
-        elif isinstance(node, SequenceNode):
-            nodes.extend(node.value)
-    return reader.load(text), sorted(repeated)
-
-
 def _metadata_problems(path: Path, metadata: object) -> list[str]:
-    """A skill's metadata, as written, may only mark it always-on, which puts its text in
-    every agent's instructions where the agent's tooling reads the mark.
-
-    The mark is the scalar `true` or `false`, plain or quoted: YAML 1.1 also reads `yes`
-    and `on` as true, and a YAML 1.2 reader doesn't.
-    """
+    """A skill's metadata may only mark it always-on, which puts its text in every
+    agent's instructions where the agent's tooling reads the mark: `true` or `false`,
+    plain or quoted."""
     if not isinstance(metadata, dict):
         return [f"{path}: metadata is a mapping"]
     problems = []
-    if extra := sorted(set(metadata) - {"always-on"}):
+    if extra := sorted(map(str, set(metadata) - {"always-on"})):
         problems.append(
             f"{path}: metadata holds only always-on, not " + ", ".join(extra)
         )
-    if metadata.get("always-on", "false") not in ("true", "false"):
+    mark = metadata.get("always-on", False)
+    if not isinstance(mark, bool) and mark not in ("true", "false"):
         problems.append(f"{path}: metadata.always-on is true or false")
     return problems
 
@@ -163,21 +146,13 @@ def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> li
     except ValueError as error:
         return [str(error)]
     problems: list[str] = []
-    try:
-        written, repeated = _written(path)
-    except RuamelError as error:
-        return [f"{path}: cannot read the frontmatter: {error}"]
-    if repeated:
-        problems.append(f"{path}: frontmatter repeats " + ", ".join(repeated))
-    if not isinstance(written, dict):
-        written = {}
-    if extra := sorted(set(written) - {"name", "description", "metadata"}):
+    if extra := sorted(map(str, set(fields) - {"name", "description", "metadata"})):
         problems.append(
             f"{path}: frontmatter holds only name, description and metadata, not "
             + ", ".join(extra)
         )
-    if "metadata" in written:
-        problems.extend(_metadata_problems(path, written["metadata"]))
+    if "metadata" in fields:
+        problems.extend(_metadata_problems(path, fields["metadata"]))
     if (
         fields.get("name") != skill.name
         or not SLUG.fullmatch(skill.name)

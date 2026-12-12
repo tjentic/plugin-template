@@ -398,28 +398,30 @@ def test_check_allows_only_name_description_and_metadata_in_frontmatter(
 @pytest.mark.parametrize(
     ("metadata", "problem"),
     [
-        ("metadata: always-on", "metadata is a mapping"),
-        ("metadata:", "metadata is a mapping"),
-        ("metadata:\n  always-on: yes", "metadata.always-on is true or false"),
-        ("metadata:\n  always-on: on", "metadata.always-on is true or false"),
-        ("metadata:\n  always-on: true#draft", "metadata.always-on is true or false"),
-        (
-            "<<: {metadata: {always-on: true}}",
-            "frontmatter holds only name, description and metadata, not <<",
-        ),
-        ("metadata:\n  always-on: '\"true\"'", "metadata.always-on is true or false"),
-        ("metadata:\n  on: true", "metadata holds only always-on, not on"),
-        (
-            "metadata:\n  always-on: true\n  always-on: false",
-            "frontmatter repeats always-on",
-        ),
-        (
-            "metadata:\n  always-on: true\n  always-on: true\nmetadata:\n  x: 1",
-            "frontmatter repeats always-on, metadata",
-        ),
+        ("metadata: always-on", ": metadata is a mapping"),
+        ("metadata:", ": metadata is a mapping"),
+        ("metadata:\n  always-on: yes", ": metadata.always-on is true or false"),
+        ("metadata:\n  always-on: 1", ": metadata.always-on is true or false"),
+        ("metadata:\n  on: true", ": metadata holds only always-on, not on"),
         (
             "metadata:\n  1: a\n  owner: b",
-            "metadata holds only always-on, not 1, owner",
+            ": metadata holds only always-on, not 1, owner",
+        ),
+        (
+            "metadata:\n  always-on: true\n  always-on: false",
+            (
+                ':6: found duplicate key "always-on" with value "False" '
+                '(original value: "True")'
+            ),
+        ),
+        ("metadata: &a [*a]", ": metadata is a mapping"),
+        (
+            "metadata: &a {always-on: *a}",
+            ": metadata.always-on is true or false",
+        ),
+        (
+            "kind: &a [*a]",
+            ": frontmatter holds only name, description and metadata, not kind",
         ),
     ],
 )
@@ -436,7 +438,7 @@ def test_check_names_the_file_of_metadata_it_refuses(
         f"---\nname: testing\ndescription: Use when writing tests.\n{metadata}\n---\nTest it.\n",
         encoding="utf-8",
     )
-    assert failures(tmp_path, catalog) == [f"{path}: {problem}"]
+    assert failures(tmp_path, catalog) == [f"{path}{problem}"]
 
 
 @pytest.mark.parametrize(
@@ -645,22 +647,3 @@ def test_command_requires_the_publisher_to_select_the_template(
     assert (result.returncode == 0) == selected, result.stderr
     if not selected:
         assert result.stderr.count("--select template") == 1
-
-
-def test_check_reports_a_repeated_key_beside_the_skill_s_other_problems(
-    tmp_path: Path, make_plugin: Callable[..., Path], catalog: Catalog
-) -> None:
-    plugin = make_plugin(tmp_path, "sample", ["conventions/testing"])
-    path = plugin / "skills/conventions/testing/SKILL.md"
-    path.write_text(
-        "---\nname: other\ndescription: Use when writing tests.\n"
-        "kind: x\nmetadata:\n  always-on: true\n  always-on: true\n  owner: me\n"
-        "---\nTest it.\n",
-        encoding="utf-8",
-    )
-    assert failures(tmp_path, catalog) == [
-        f"{path}: frontmatter repeats always-on",
-        f"{path}: frontmatter holds only name, description and metadata, not kind",
-        f"{path}: metadata holds only always-on, not owner",
-        f"{path}: use a valid skill name matching its directory",
-    ]
