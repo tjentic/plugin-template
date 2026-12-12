@@ -410,6 +410,7 @@ def test_check_allows_only_name_and_description_in_frontmatter(
         ("Use when snake_casing names.", True),
         ("Use when CI-nothing works.", False),
         ("Use when Adding a skill or Using one.", True),
+        ("Use when gRPCing between services or mTLSing them.", True),
         ("Use when snake_case-converting names.", True),
         ("Use when something-breaking changes land.", False),
         ("Use when something goes wrong.", False),

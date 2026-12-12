@@ -35,10 +35,10 @@ LINK = re.compile(r"\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
 # Neither the action nor a prefix is something, anything, nothing or everything.
 _NOT_A_THING = r"(?!(?i:(?:some|any|no|every)thing)\b)"
 # The action is an -ing word after any hyphenated prefix such as e2e- or CI-.
-# It has a vowel before the ing or starts with an acronym such as SSH.
+# It has a vowel before the ing or holds an acronym, as SSHing or gRPCing do.
 TRIGGER = re.compile(
     rf"Use when (?:{_NOT_A_THING}\w+-)*{_NOT_A_THING}"
-    r"(?:\w*[aeiouyAEIOUY]\w*|[A-Z]{2,}\w*)ing\b"
+    r"(?:\w*[aeiouyAEIOUY]\w*|\w*[A-Z]{2,}\w*)ing\b"
 )
 # Claude Code drops descriptions when its skill listing outgrows its budget.
 DESCRIPTION_LIMIT = 250
