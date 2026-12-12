@@ -91,17 +91,28 @@ def is_language_repository(catalog: Catalog, repository: str) -> bool:
     )
 
 
+ALWAYS_ON = re.compile(r"^\s+always-on:(.*)$", re.MULTILINE)
+
+
 def metadata_problems(path: Path, metadata: object) -> list[str]:
     """A skill's metadata may only mark it always-on, which puts its text in every
-    agent's instructions where the agent's tooling reads the mark."""
+    agent's instructions where the agent's tooling reads the mark.
+
+    The mark is written `true` or `false`, plain or quoted: YAML 1.1 also reads `yes`
+    and `on` as true, and a YAML 1.2 reader doesn't.
+    """
     if not isinstance(metadata, dict):
         return [f"{path}: metadata is a mapping"]
     problems = []
-    if extra := sorted(set(metadata) - {"always-on"}):
+    if extra := sorted(str(key) for key in metadata if key != "always-on"):
         problems.append(
             f"{path}: metadata holds only always-on, not " + ", ".join(extra)
         )
-    if not isinstance(metadata.get("always-on", False), bool):
+    written = [
+        value.split("#")[0].strip().strip("\"'")
+        for value in ALWAYS_ON.findall(path.read_text(encoding="utf-8"))
+    ]
+    if "always-on" in metadata and written not in (["true"], ["false"]):
         problems.append(f"{path}: metadata.always-on is true or false")
     return problems
 
@@ -113,7 +124,9 @@ def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> li
     except ValueError as error:
         return [str(error)]
     problems: list[str] = []
-    if extra := sorted(set(fields) - {"name", "description", "metadata"}):
+    if extra := sorted(
+        str(key) for key in fields if key not in {"name", "description", "metadata"}
+    ):
         problems.append(
             f"{path}: frontmatter holds only name, description and metadata, not "
             + ", ".join(extra)

@@ -58,9 +58,11 @@ only plugin, so a skill's path has the same shape everywhere.
 - Skill names are flat: a family member is `errors-carriers`, not
   `errors/carriers`.
 - Frontmatter holds only `name`, `description` and `metadata`. The `name` equals
-  the skill's folder. `metadata` holds only `always-on: true` or `false`; a skill
-  marked true has its text in every agent's instructions where the agent's tooling
-  reads the mark, so mark only a short rule that must hold in every reply.
+  the skill's folder. `metadata` holds only `always-on`, written `true` or `false`.
+  TJentic puts a skill marked true in every agent's instructions, in Claude Code
+  and Codex, subagents included. Neither client reads the mark itself, so without
+  TJentic the skill loads only when an agent uses it. Mark only a short rule that
+  must hold in every reply.
 - Both manifests list the folders the plugin uses:
   `"skills": ["./skills/conventions/", "./skills/tasks/"]`. Claude Code adds
   listed folders to `skills/` and finds nothing nested otherwise, while Codex
