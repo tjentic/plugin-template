@@ -378,19 +378,34 @@ def test_check_accepts_one_path_string_and_rejects_a_missing_manifest(
     ]
 
 
-def test_check_allows_only_name_and_description_in_frontmatter(
+def test_check_allows_only_name_description_and_metadata_in_frontmatter(
     tmp_path: Path, make_plugin: Callable[..., Path], catalog: Catalog
 ) -> None:
     plugin = make_plugin(tmp_path, "sample", ["conventions/testing"])
     path = plugin / "skills/conventions/testing/SKILL.md"
     path.write_text(
         "---\nname: testing\ndescription: Use for tests.\nkind: convention\n"
-        "metadata:\n  owner: me\n---\nTest it.\n",
+        "metadata:\n  owner: me\n  always-on: yes please\n---\nTest it.\n",
         encoding="utf-8",
     )
     assert failures(tmp_path, catalog) == [
-        f"{path}: frontmatter holds only name and description, not kind, metadata"
+        f"{path}: frontmatter holds only name, description and metadata, not kind",
+        f"{path}: metadata holds only always-on, not owner",
+        f"{path}: metadata.always-on is true or false",
     ]
+
+
+def test_check_accepts_a_skill_marked_always_on(
+    tmp_path: Path, make_plugin: Callable[..., Path], catalog: Catalog
+) -> None:
+    plugin = make_plugin(tmp_path, "sample", ["conventions/testing"])
+    path = plugin / "skills/conventions/testing/SKILL.md"
+    path.write_text(
+        "---\nname: testing\ndescription: Use for tests.\n"
+        "metadata:\n  always-on: true\n---\nTest it.\n",
+        encoding="utf-8",
+    )
+    assert check(tmp_path, "sample", catalog).identities == ["sample:testing"]
 
 
 def test_check_rejects_one_name_in_both_folders(

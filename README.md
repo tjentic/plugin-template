@@ -57,8 +57,10 @@ only plugin, so a skill's path has the same shape everywhere.
   and anything that changes how the agent runs belongs in the agent's tooling.
 - Skill names are flat: a family member is `errors-carriers`, not
   `errors/carriers`.
-- Frontmatter holds only `name` and `description`. The `name` equals the skill's
-  folder.
+- Frontmatter holds only `name`, `description` and `metadata`. The `name` equals
+  the skill's folder. `metadata` holds only `always-on: true` or `false`; a skill
+  marked true has its text in every agent's instructions where the agent's tooling
+  reads the mark, so mark only a short rule that must hold in every reply.
 - Both manifests list the folders the plugin uses:
   `"skills": ["./skills/conventions/", "./skills/tasks/"]`. Claude Code adds
   listed folders to `skills/` and finds nothing nested otherwise, while Codex
@@ -155,9 +157,10 @@ reviewed commit. It checks every `plugins/<plugin>/`. The action fails for:
   of a plugin, including `skills/<name>/` and anything deeper;
 - a manifest that doesn't list each of those folders the plugin uses, in either
   client's manifest, or whose name differs from the plugin's folder;
-- frontmatter with a field other than `name` and `description`, or a `name`
-  that differs from its folder, repeats the namespace or appears twice in a
-  plugin;
+- frontmatter with a field other than `name`, `description` and `metadata`, a
+  `metadata` key other than `always-on`, an `always-on` other than true or
+  false, or a `name` that differs from its folder, repeats the namespace or
+  appears twice in a plugin;
 - client settings that don't select `template`, so its tasks load wherever
   skills are written;
 - a rule that lives outside the skill that applies it: a file under

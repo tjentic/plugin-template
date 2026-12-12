@@ -91,6 +91,21 @@ def is_language_repository(catalog: Catalog, repository: str) -> bool:
     )
 
 
+def metadata_problems(path: Path, metadata: object) -> list[str]:
+    """A skill's metadata may only mark it always-on, which puts its text in every
+    agent's instructions where the agent's tooling reads the mark."""
+    if not isinstance(metadata, dict):
+        return [f"{path}: metadata is a mapping"]
+    problems = []
+    if extra := sorted(set(metadata) - {"always-on"}):
+        problems.append(
+            f"{path}: metadata holds only always-on, not " + ", ".join(extra)
+        )
+    if not isinstance(metadata.get("always-on", False), bool):
+        problems.append(f"{path}: metadata.always-on is true or false")
+    return problems
+
+
 def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> list[str]:
     path = skill.path
     try:
@@ -98,11 +113,12 @@ def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> li
     except ValueError as error:
         return [str(error)]
     problems: list[str] = []
-    if extra := sorted(set(fields) - {"name", "description"}):
+    if extra := sorted(set(fields) - {"name", "description", "metadata"}):
         problems.append(
-            f"{path}: frontmatter holds only name and description, not "
+            f"{path}: frontmatter holds only name, description and metadata, not "
             + ", ".join(extra)
         )
+    problems.extend(metadata_problems(path, fields.get("metadata", {})))
     if (
         fields.get("name") != skill.name
         or not SLUG.fullmatch(skill.name)
