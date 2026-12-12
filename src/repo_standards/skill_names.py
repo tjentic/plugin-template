@@ -32,10 +32,12 @@ FENCE = re.compile(
     re.MULTILINE | re.DOTALL,
 )
 LINK = re.compile(r"\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
-# The action is a lowercase -ing verb whose stem has a vowel, so nouns such as
-# string, Spring or something don't pass for one.
+# The action ends in a lowercase -ing word with a vowel before the ing, after
+# any hyphenated prefix such as e2e- or CI-. That rejects string, Spring and
+# Something, though it can't tell every noun from a verb.
 TRIGGER = re.compile(
-    r"Use when (?!(?:some|any|no|every)thing\b)(?:[a-z]+-)*[a-z]*[aeiouy][a-z]*ing\b"
+    r"Use when (?!(?:some|any|no|every)thing\b)"
+    r"(?:[A-Za-z0-9]+-)*[a-z]*[aeiouy][a-z]*ing\b"
 )
 # Claude Code drops descriptions when its skill listing outgrows its budget.
 DESCRIPTION_LIMIT = 250
@@ -60,7 +62,8 @@ def frontmatter(path: Path) -> dict[str, object]:
     if not lines or lines[0] != "---" or "---" not in lines[1:]:
         raise ValueError(f"{path}: missing YAML frontmatter")
     end = lines.index("---", 1)
-    fields = yaml.safe_load("\n".join(lines[1:end]))
+    # The blank first line keeps YAML's line numbers equal to the file's.
+    fields = yaml.safe_load("\n".join(["", *lines[1:end]]))
     if not isinstance(fields, dict) or not any(
         line.strip() for line in lines[end + 1 :]
     ):
@@ -121,6 +124,9 @@ def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> li
         fields = frontmatter(path)
     except ValueError as error:
         return [str(error)]
+    except yaml.MarkedYAMLError as error:
+        where = f"{path}:{error.problem_mark.line + 1}" if error.problem_mark else path
+        return [f"{where}: frontmatter is not valid YAML: {error.problem}"]
     except yaml.YAMLError as error:
         return [f"{path}: frontmatter is not valid YAML: {error}"]
     problems: list[str] = []

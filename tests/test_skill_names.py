@@ -403,6 +403,7 @@ def test_check_allows_only_name_and_description_in_frontmatter(
         ("Use for tests.", False),
         ("Use when the user asks for tests.", False),
         ("Use when using a mock or re-running a job.", True),
+        ("Use when e2e-testing a service or CI-debugging a job.", True),
         ("Use when something goes wrong.", False),
         ("Use when Something fails.", False),
         ("Use when string handling breaks.", False),
@@ -494,8 +495,9 @@ def test_check_names_the_skill_whose_frontmatter_is_not_yaml(
         encoding="utf-8",
     )
     lines = failures(tmp_path, catalog)
-    assert any(
-        line.startswith(f"{path}: frontmatter is not valid YAML") for line in lines
+    assert (
+        f"{path}:3: frontmatter is not valid YAML: mapping values are not allowed here"
+        in lines
     )
     assert any("repeat/SKILL.md: start the description" in line for line in lines)
 
