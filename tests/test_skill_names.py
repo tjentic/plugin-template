@@ -399,10 +399,10 @@ def test_check_allows_only_name_and_description_in_frontmatter(
         ("Use when writing any Rust function.", True),
         ('"Use when running gh: issues, pull requests or comments."', True),
         ("Use when quoting C++ code. Never use it unasked.", True),
+        ("Use when cherry-picking or force-pushing commits.", True),
         ("Use for tests.", False),
         ("Use when the user asks for tests.", False),
         ("Apply the testing convention when writing tests.", False),
-        ("Use when writing tests." + " And more." * 30, False),
     ],
 )
 def test_check_requires_a_description_that_names_the_agents_action(
@@ -422,7 +422,36 @@ def test_check_requires_a_description_that_names_the_agents_action(
         check(tmp_path, "sample", catalog)
     else:
         [line] = failures(tmp_path, catalog)
-        assert line.startswith(f"{path}: ")
+        assert line.startswith(f"{path}: start the description")
+
+
+@pytest.mark.parametrize(
+    ("frontmatter", "valid"),
+    [
+        ("name: testing\ndescription: Use when writing tests" + "." * 228, True),
+        (
+            "description: >\n  Use when writing tests" + "." * 228 + "\nname: testing",
+            True,
+        ),
+        ("name: testing\ndescription: Use when writing tests" + "." * 229, False),
+    ],
+)
+def test_check_limits_a_description_to_250_characters(
+    tmp_path: Path,
+    make_plugin: Callable[..., Path],
+    catalog: Catalog,
+    frontmatter: str,
+    valid: bool,
+) -> None:
+    plugin = make_plugin(tmp_path, "sample", ["conventions/testing"])
+    path = plugin / "skills/conventions/testing/SKILL.md"
+    path.write_text(f"---\n{frontmatter}\n---\nTest it.\n", encoding="utf-8")
+    if valid:
+        check(tmp_path, "sample", catalog)
+    else:
+        assert failures(tmp_path, catalog) == [
+            f"{path}: shorten the description to 250 characters, from 251"
+        ]
 
 
 def test_check_rejects_one_name_in_both_folders(

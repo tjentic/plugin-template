@@ -161,6 +161,8 @@ reviewed commit. It checks every `plugins/<plugin>/`. The action fails for:
 - frontmatter with a field other than `name` and `description`, or a `name`
   that differs from its folder, repeats the namespace or appears twice in a
   plugin;
+- a `description` that doesn't open `Use when` and an `-ing` action, or that
+  runs over 250 characters;
 - client settings that don't select `template`, so its tasks load wherever
   skills are written;
 - a rule that lives outside the skill that applies it: a file under

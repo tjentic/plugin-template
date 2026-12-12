@@ -33,7 +33,7 @@ FENCE = re.compile(
 )
 LINK = re.compile(r"\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
 # A description names the moment a host should load the skill: the agent's action.
-TRIGGER = re.compile(r"Use when \w+ing\b")
+TRIGGER = re.compile(r"Use when (?:\w+-)*\w+ing\b")
 # Claude Code drops descriptions when its skill listing outgrows its budget.
 DESCRIPTION_LIMIT = 250
 TEMPLATE = "template"
@@ -90,6 +90,7 @@ def pointers(root: Path, plugin: Path, skill: Path) -> list[str]:
 def description_problems(path: Path, description: str) -> list[str]:
     """Rules broken by a description, the text a host matches to load the skill."""
     problems = []
+    description = description.strip()
     if not TRIGGER.match(description):
         problems.append(
             f"{path}: start the description with 'Use when' and the agent's "
