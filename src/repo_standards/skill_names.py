@@ -32,7 +32,14 @@ FENCE = re.compile(
     re.MULTILINE | re.DOTALL,
 )
 LINK = re.compile(r"\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
-TRIGGER = re.compile(r"Use when (?!(?:some|any|no|every)thing\b)(?:\w+-)*\w+ing\b")
+# Neither the action nor a prefix is something, anything, nothing or everything.
+_NOT_A_THING = r"(?!(?i:(?:some|any|no|every)thing)\b)"
+# The action is an -ing word after any hyphenated prefix such as e2e- or CI-.
+# It has a vowel before the ing or holds an acronym, as SSHing or gRPCing do.
+TRIGGER = re.compile(
+    rf"Use when (?:{_NOT_A_THING}\w+-)*{_NOT_A_THING}"
+    r"(?:\w*[aeiouyAEIOUY]\w*|\w*[A-Z]{2,}\w*)ing\b"
+)
 # Claude Code drops descriptions when its skill listing outgrows its budget.
 DESCRIPTION_LIMIT = 250
 TEMPLATE = "template"
@@ -52,11 +59,20 @@ class Report:
 
 def frontmatter(path: Path) -> dict[str, object]:
     text = path.read_text(encoding="utf-8")
-    lines = text.splitlines()
-    if not lines or lines[0] != "---" or "---" not in lines[1:]:
+    lines = text.split("\n")
+    if lines[0] != "---" or "---" not in lines[1:]:
         raise ValueError(f"{path}: missing YAML frontmatter")
     end = lines.index("---", 1)
-    fields = yaml.safe_load("\n".join(lines[1:end]))
+    # The blank first line keeps YAML's line numbers equal to the file's.
+    source = "\n".join(["", *lines[1:end]])
+    try:
+        fields = yaml.safe_load(source)
+    except yaml.reader.ReaderError as error:
+        reason = str(error).partition("\n")[0]
+        line = source.count("\n", 0, error.position) + 1
+        raise ValueError(
+            f"{path}: frontmatter is not valid YAML: {reason} on line {line}"
+        ) from error
     if not isinstance(fields, dict) or not any(
         line.strip() for line in lines[end + 1 :]
     ):
@@ -103,6 +119,19 @@ def description_problems(path: Path, description: str) -> list[str]:
     return problems
 
 
+def _yaml_problem(error: yaml.MarkedYAMLError) -> str:
+    """Each part of a YAML error with its line in the SKILL.md, on one line."""
+    parts = [
+        f"{text} on line {mark.line + 1}" if mark else text
+        for text, mark in (
+            (error.context, error.context_mark),
+            (error.problem, error.problem_mark),
+        )
+        if text
+    ]
+    return ", ".join(parts)
+
+
 def is_language_repository(catalog: Catalog, repository: str) -> bool:
     """A language's root plugin is the one the marketplace selects from file names."""
     return any(
@@ -117,6 +146,8 @@ def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> li
         fields = frontmatter(path)
     except ValueError as error:
         return [str(error)]
+    except yaml.MarkedYAMLError as error:
+        return [f"{path}: frontmatter is not valid YAML: {_yaml_problem(error)}"]
     problems: list[str] = []
     if extra := sorted(set(fields) - {"name", "description"}):
         problems.append(

@@ -15,4 +15,4 @@ description: Use when changing, moving, renaming or removing a skill in a TJenti
 
 ## Check
 
-Check that every changed rule holds everywhere its plugin loads, that a changed scope or description was re-tested in both hosts, that it lives in one skill and is linked elsewhere, and that no file in any publisher still names a moved or removed skill.
+Check that every changed rule holds everywhere its plugin loads, that each changed rule lives in one skill and is linked elsewhere, that no file in any publisher still names a moved or removed skill, and that a changed scope or description was re-tested in both hosts.
