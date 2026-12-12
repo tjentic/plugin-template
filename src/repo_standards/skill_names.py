@@ -32,12 +32,12 @@ FENCE = re.compile(
     re.MULTILINE | re.DOTALL,
 )
 LINK = re.compile(r"\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
-# The action is an -ing word, after any hyphenated prefix such as e2e- or CI-,
-# with a lowercase vowel before the ing or an acronym such as SSH, and isn't
-# something, anything, nothing or everything in any case.
+# The action is an -ing word after any hyphenated prefix such as e2e- or CI-.
+# It has a lowercase vowel before the ing or starts with an acronym such as SSH,
+# and isn't something, anything, nothing or everything in any case.
 TRIGGER = re.compile(
-    r"Use when (?!(?i:(?:some|any|no|every)thing)\b)"
-    r"(?:[A-Za-z0-9]+-)*(?:[A-Za-z]*[aeiouy][a-z]*|[A-Z]{2,}[a-z]*)ing\b"
+    r"Use when (?:[A-Za-z0-9]+-)*(?!(?i:(?:some|any|no|every)thing)\b)"
+    r"(?:\w*[aeiouy]\w*|[A-Z]{2,}\w*)ing\b"
 )
 # Claude Code drops descriptions when its skill listing outgrows its budget.
 DESCRIPTION_LIMIT = 250
@@ -58,7 +58,7 @@ class Report:
 
 def frontmatter(path: Path) -> dict[str, object]:
     text = path.read_text(encoding="utf-8")
-    lines = text.splitlines()
+    lines = text.split("\n")
     if not lines or lines[0] != "---" or "---" not in lines[1:]:
         raise ValueError(f"{path}: missing YAML frontmatter")
     end = lines.index("---", 1)
@@ -147,9 +147,6 @@ def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> li
         return [str(error)]
     except yaml.MarkedYAMLError as error:
         return [f"{path}: frontmatter is not valid YAML: {_yaml_problem(error)}"]
-    except yaml.YAMLError as error:
-        reason = str(error).partition("\n")[0]
-        return [f"{path}: frontmatter is not valid YAML: {reason}"]
     problems: list[str] = []
     if extra := sorted(set(fields) - {"name", "description"}):
         problems.append(

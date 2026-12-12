@@ -163,10 +163,10 @@ reviewed commit. It checks every `plugins/<plugin>/`. The action fails for:
   plugin;
 - a `description` that runs over 250 characters, or doesn't open `Use when`
   and an action ending in `ing`. The action may follow a hyphenated prefix such
-  as `e2e-`, and has a lowercase vowel (`a`, `e`, `i`, `o`, `u` or `y`) before
-  its `ing`, or is an acronym such as `SSHing`. `something`, `anything`,
-  `nothing` and `everything` fail in any case. The check rejects `string` and
-  `Spring`, but not every noun;
+  as `e2e-`. It has a lowercase vowel (`a`, `e`, `i`, `o`, `u` or `y`) somewhere
+  before its `ing`, or starts with two capitals, as in `SSHing`. `something`,
+  `anything`, `nothing` and `everything` fail in any case, after a prefix too.
+  The check rejects `string` and `Spring`, but not every noun;
 - client settings that don't select `template`, so its tasks load wherever
   skills are written;
 - a rule that lives outside the skill that applies it: a file under
