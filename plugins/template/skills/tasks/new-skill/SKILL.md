@@ -18,7 +18,7 @@ description: Use when creating a skill in a TJentic plugin, to choose its publis
    ```
 
 7. **Add CI.** A new plugin repository installs the [consumer CI workflow](assets/check-plugin.yml) in `.github/workflows/`. One that already checks its plugin keeps its workflow and updates the pinned action.
-8. **Check it.** Run the [package checker](scripts/check_skills.py) against the target with this template's locked uv project; it enforces the layout, frontmatter, names, manifests, one-home links, the `template` selection, and no harness names in a plugin, nor TJ names in a generic one. Install the candidate in a disposable consumer, find its qualified name in Codex's skill picker and Claude Code's slash commands, then invoke it and check that the host receives its body. For a renamed skill, update installation examples and check an unselected consumer.
+8. **Check it.** Run the [package checker](scripts/check_skills.py) against the target with this template's locked uv project; it enforces the layout, frontmatter, names, manifests, one-home links and the `template` selection. Install the candidate in a disposable consumer, find its qualified name in Codex's skill picker and Claude Code's slash commands, then invoke it and check that the host receives its body. For a renamed skill, update installation examples and check an unselected consumer.
 
 ## Check
 

@@ -155,6 +155,31 @@ def test_python_hook_requires_project_plugins(
             False,
             True,
         ),
+        (
+            "- ```md\n  [Example](../../../../../docs/example.md)\n  ```\nDraw it.",
+            False,
+            True,
+        ),
+        (
+            "Steps:\n\n   ```md\n   [Example](../../../../../docs/example.md)\n   ```\n",
+            False,
+            True,
+        ),
+        (
+            "````md\n```\n[Example](../../../../../docs/example.md)\n```\n````\n",
+            False,
+            True,
+        ),
+        (
+            "~~~md\n[Example](../../../../../docs/example.md)\n~~~\nDraw it.",
+            False,
+            True,
+        ),
+        (
+            "```md\nExample\n```\nRead [the rule](../../../../../docs/rule.md).",
+            False,
+            False,
+        ),
         ("# Diagram\n\nDraw in Mermaid.", True, False),
     ],
 )
@@ -489,56 +514,3 @@ def test_command_requires_the_publisher_to_select_the_template(
     assert (result.returncode == 0) == selected, result.stderr
     if not selected:
         assert result.stderr.count("--select template") == 1
-
-
-@pytest.mark.parametrize(
-    ("plugin", "body", "lines"),
-    [
-        ("python", "Run `tj handoff` for it.\n", [6]),
-        ("python", "TJentic reloads the plugin.\n", [6]),
-        ("python", "```sh\ntj handoff\n```\nDone.\n", []),
-        ("python", "````md\n```\ntj handoff\n```\n````\n", []),
-        ("python", "```md\n```sh\ntj handoff\n```\n", []),
-        ("python", "- ```sh\n  tj handoff\n  ```\n\nTJentic reloads it.\n", [10]),
-        ("python", "1. Run:\n\n   ```sh\n   tj handoff\n   ```\n", []),
-        ("python", "The tjentic folder and a tj-like name.\n", []),
-        ("work", "TJentic reloads the plugin.\n", []),
-        ("python", "Ask the harness to reload it.\n", [6]),
-        ("python", "Ask the agent harness to reload it.\n", [6]),
-        ("python", "A Harness may add `design`.\n", [6]),
-        ("python", "Read `.tjentic/config.toml`.\n", [6]),
-        ("python", "Run it in the test harness.\n", []),
-        ("python", "Call `MigrationHarness::run_pending_migrations`.\n", []),
-        ("python", "```sh\nthe harness\n```\n", []),
-        ("python", "See github.com/tjentic/dev-standards.\n", []),
-        ("work", "Where the harness provides a tool, use it.\n", [6]),
-        ("template", "Keep `.tjentic/config.toml` current.\n", [6]),
-        ("template", "Build a TJentic plugin.\n", []),
-    ],
-)
-def test_a_plugin_names_no_harness_outside_code(
-    tmp_path: Path,
-    make_plugin: Callable[..., Path],
-    catalog: Catalog,
-    plugin: str,
-    body: str,
-    lines: list[int],
-) -> None:
-    folder = make_plugin(tmp_path, plugin, ["conventions/testing"])
-    (folder / "skills/conventions/testing/SKILL.md").write_text(
-        "---\nname: testing\ndescription: Use for testing.\n---\n\n" + body,
-        encoding="utf-8",
-    )
-    repository = "plugin-template" if plugin == "template" else f"{plugin}-standards"
-    if not lines:
-        check(tmp_path, repository, catalog)
-        return
-    reason = (
-        f"{plugin} skills hold without a harness, so they name none"
-        if plugin in {"template", "work"}
-        else f"{plugin} is a generic plugin, so its skills name no TJ or harness"
-    )
-    assert failures(tmp_path, catalog, repository) == [
-        f"{folder / 'skills/conventions/testing/SKILL.md'}: {reason}; lines "
-        + ", ".join(map(str, lines))
-    ]
