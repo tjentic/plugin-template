@@ -32,12 +32,13 @@ FENCE = re.compile(
     re.MULTILINE | re.DOTALL,
 )
 LINK = re.compile(r"\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
+# Neither the action nor a prefix is something, anything, nothing or everything.
+_NOT_A_THING = r"(?!(?i:(?:some|any|no|every)thing)\b)"
 # The action is an -ing word after any hyphenated prefix such as e2e- or CI-.
-# It has a lowercase vowel before the ing or starts with an acronym such as SSH,
-# and isn't something, anything, nothing or everything in any case.
+# It has a vowel before the ing or starts with an acronym such as SSH.
 TRIGGER = re.compile(
-    r"Use when (?:[A-Za-z0-9]+-)*(?!(?i:(?:some|any|no|every)thing)\b)"
-    r"(?:\w*[aeiouy]\w*|[A-Z]{2,}\w*)ing\b"
+    rf"Use when (?:{_NOT_A_THING}\w+-)*{_NOT_A_THING}"
+    r"(?:\w*[aeiouyAEIOUY]\w*|[A-Z]{2,}\w*)ing\b"
 )
 # Claude Code drops descriptions when its skill listing outgrows its budget.
 DESCRIPTION_LIMIT = 250
@@ -59,7 +60,7 @@ class Report:
 def frontmatter(path: Path) -> dict[str, object]:
     text = path.read_text(encoding="utf-8")
     lines = text.split("\n")
-    if not lines or lines[0] != "---" or "---" not in lines[1:]:
+    if lines[0] != "---" or "---" not in lines[1:]:
         raise ValueError(f"{path}: missing YAML frontmatter")
     end = lines.index("---", 1)
     # The blank first line keeps YAML's line numbers equal to the file's.
