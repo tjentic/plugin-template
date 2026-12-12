@@ -32,7 +32,11 @@ FENCE = re.compile(
     re.MULTILINE | re.DOTALL,
 )
 LINK = re.compile(r"\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
-TRIGGER = re.compile(r"Use when (?!(?:some|any|no|every)thing\b)(?:\w+-)*\w+ing\b")
+# The action is a lowercase -ing verb whose stem has a vowel, so nouns such as
+# string, Spring or something don't pass for one.
+TRIGGER = re.compile(
+    r"Use when (?!(?:some|any|no|every)thing\b)(?:[a-z]+-)*[a-z]*[aeiouy][a-z]*ing\b"
+)
 # Claude Code drops descriptions when its skill listing outgrows its budget.
 DESCRIPTION_LIMIT = 250
 TEMPLATE = "template"
@@ -117,6 +121,8 @@ def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> li
         fields = frontmatter(path)
     except ValueError as error:
         return [str(error)]
+    except yaml.YAMLError as error:
+        return [f"{path}: frontmatter is not valid YAML: {error}"]
     problems: list[str] = []
     if extra := sorted(set(fields) - {"name", "description"}):
         problems.append(

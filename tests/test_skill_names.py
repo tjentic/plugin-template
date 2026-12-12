@@ -402,7 +402,11 @@ def test_check_allows_only_name_and_description_in_frontmatter(
         ("Use when cherry-picking or force-pushing commits.", True),
         ("Use for tests.", False),
         ("Use when the user asks for tests.", False),
+        ("Use when using a mock or re-running a job.", True),
         ("Use when something goes wrong.", False),
+        ("Use when Something fails.", False),
+        ("Use when string handling breaks.", False),
+        ("Use when Spring beans change.", False),
         ("Apply the testing convention when writing tests.", False),
     ],
 )
@@ -474,6 +478,26 @@ def test_check_requires_a_skill_in_each_plugin(
             "or skills/tasks/<name>/SKILL.md"
         )
     ]
+
+
+def test_check_names_the_skill_whose_frontmatter_is_not_yaml(
+    tmp_path: Path, make_plugin: Callable[..., Path], catalog: Catalog
+) -> None:
+    plugin = make_plugin(tmp_path, "sample", ["conventions/testing", "tasks/repeat"])
+    path = plugin / "skills/conventions/testing/SKILL.md"
+    path.write_text(
+        "---\nname: testing\ndescription: Use when writing: tests: here\n---\nTest it.\n",
+        encoding="utf-8",
+    )
+    (plugin / "skills/tasks/repeat/SKILL.md").write_text(
+        "---\nname: repeat\ndescription: Repeat it.\n---\nRepeat it.\n",
+        encoding="utf-8",
+    )
+    lines = failures(tmp_path, catalog)
+    assert any(
+        line.startswith(f"{path}: frontmatter is not valid YAML") for line in lines
+    )
+    assert any("repeat/SKILL.md: start the description" in line for line in lines)
 
 
 def test_check_reports_every_problem_at_once(
