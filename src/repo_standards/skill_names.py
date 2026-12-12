@@ -7,6 +7,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import yaml
 from marketplace.catalog import Catalog
@@ -114,9 +115,26 @@ def is_language_repository(catalog: Catalog, repository: str) -> bool:
     )
 
 
+class _RepeatedKeyError(ValueError):
+    """A mapping in a skill's frontmatter names a key twice."""
+
+
+class _WrittenLoader(yaml.BaseLoader):
+    """Reads YAML as written, refusing a mapping that repeats a key: readers differ on
+    which value it keeps."""
+
+    def construct_mapping(
+        self, node: yaml.MappingNode, deep: bool = False
+    ) -> dict[Any, Any]:
+        keys = [self.construct_object(key, deep=deep) for key, _ in node.value]
+        if repeated := sorted({str(key) for key in keys if keys.count(key) > 1}):
+            raise _RepeatedKeyError(", ".join(repeated))
+        return super().construct_mapping(node, deep)
+
+
 def _written(path: Path) -> object:
     """The frontmatter as written: every scalar a string, and no merge key expanded."""
-    return yaml.load(_frontmatter_text(path)[0], Loader=yaml.BaseLoader)
+    return yaml.load(_frontmatter_text(path)[0], Loader=_WrittenLoader)
 
 
 def _metadata_problems(path: Path, metadata: object) -> list[str]:
@@ -145,7 +163,10 @@ def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> li
     except ValueError as error:
         return [str(error)]
     problems: list[str] = []
-    written = _written(path)
+    try:
+        written = _written(path)
+    except _RepeatedKeyError as error:
+        return [f"{path}: frontmatter repeats {error}"]
     if not isinstance(written, dict):
         written = {}
     if extra := sorted(set(written) - {"name", "description", "metadata"}):
