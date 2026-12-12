@@ -410,7 +410,7 @@ def test_check_allows_only_name_description_and_metadata_in_frontmatter(
         ("metadata:\n  always-on: '\"true\"'", "metadata.always-on is true or false"),
         ("metadata:\n  on: true", "metadata holds only always-on, not on"),
         (
-            "metadata:\n  always-on: yes\n  always-on: false",
+            "metadata:\n  always-on: true\n  always-on: false",
             "frontmatter repeats always-on",
         ),
         (
@@ -650,10 +650,13 @@ def test_check_reports_a_repeated_key_beside_the_skill_s_other_problems(
     path = plugin / "skills/conventions/testing/SKILL.md"
     path.write_text(
         "---\nname: other\ndescription: Use when writing tests.\n"
-        "metadata:\n  always-on: true\n  always-on: true\n---\nTest it.\n",
+        "kind: x\nmetadata:\n  always-on: true\n  always-on: true\n  owner: me\n"
+        "---\nTest it.\n",
         encoding="utf-8",
     )
     assert failures(tmp_path, catalog) == [
         f"{path}: frontmatter repeats always-on",
+        f"{path}: frontmatter holds only name, description and metadata, not kind",
+        f"{path}: metadata holds only always-on, not owner",
         f"{path}: use a valid skill name matching its directory",
     ]

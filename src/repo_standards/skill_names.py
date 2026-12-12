@@ -7,11 +7,12 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 import yaml
 from marketplace.catalog import Catalog
 from marketplace.errors import MarketplaceError
+from ruamel.yaml import YAML
+from ruamel.yaml.constructor import DuplicateKeyError
 from tomlkit.exceptions import TOMLKitError
 
 from repo_standards.cli import update
@@ -115,30 +116,15 @@ def is_language_repository(catalog: Catalog, repository: str) -> bool:
     )
 
 
-class _RepeatedKeyError(RepoStandardsError):
-    """A mapping in a skill's frontmatter names a key twice."""
+def _written(path: Path, *, repeats: bool = False) -> object:
+    """The frontmatter as written: every scalar a string, and no merge key expanded.
 
-
-class _WrittenLoader(yaml.BaseLoader):
-    """Reads YAML as written, refusing a mapping that repeats a key: readers differ on
-    which value it keeps.
-
-    `ruamel.yaml` refuses repeated keys itself, but would be a second YAML library
-    beside PyYAML for this one check.
+    A repeated key raises `DuplicateKeyError`, since readers differ on which value it
+    keeps, unless `repeats` allows it, keeping the first.
     """
-
-    def construct_mapping(
-        self, node: yaml.MappingNode, deep: bool = False
-    ) -> dict[Any, Any]:
-        keys = [self.construct_object(key, deep=deep) for key, _ in node.value]
-        if repeated := sorted({str(key) for key in keys if keys.count(key) > 1}):
-            raise _RepeatedKeyError(", ".join(repeated))
-        return super().construct_mapping(node, deep)
-
-
-def _written(path: Path) -> object:
-    """The frontmatter as written: every scalar a string, and no merge key expanded."""
-    return yaml.load(_frontmatter_text(path)[0], Loader=_WrittenLoader)
+    reader = YAML(typ="base", pure=True)
+    reader.allow_duplicate_keys = repeats
+    return reader.load(_frontmatter_text(path)[0])
 
 
 def _metadata_problems(path: Path, metadata: object) -> list[str]:
@@ -169,9 +155,12 @@ def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> li
     problems: list[str] = []
     try:
         written = _written(path)
-    except _RepeatedKeyError as error:
-        problems.append(f"{path}: frontmatter repeats {error}")
-        written = {}
+    except DuplicateKeyError as error:
+        key = re.search(r'duplicate key "([^"]*)"', str(error.problem))
+        problems.append(
+            f"{path}: frontmatter repeats {key.group(1) if key else 'a key'}"
+        )
+        written = _written(path, repeats=True)
     if not isinstance(written, dict):
         written = {}
     if extra := sorted(set(written) - {"name", "description", "metadata"}):
