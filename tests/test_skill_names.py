@@ -410,10 +410,14 @@ def test_check_allows_only_name_description_and_metadata_in_frontmatter(
         (
             "metadata:\n  always-on: true\n  always-on: false",
             (
-                ':6: while constructing a mapping: found duplicate key "always-on" '
+                ':6: while constructing a mapping at line 5: found duplicate key "always-on" '
                 'with value "False" '
                 '(original value: "True")'
             ),
+        ),
+        (
+            'note: "never\n  closed',
+            ":5: while scanning a quoted scalar at line 4: found unexpected end of stream",
         ),
         ("metadata: &a [*a]", ": metadata is a mapping"),
         (

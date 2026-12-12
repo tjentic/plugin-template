@@ -63,9 +63,10 @@ def frontmatter(path: Path) -> dict[object, object]:
         fields = reader.load("\n".join(lines[1:end]))
     except MarkedYAMLError as error:
         line = error.problem_mark.line + 2 if error.problem_mark else 1
-        problem = (
-            f"{error.context}: {error.problem}" if error.context else error.problem
-        )
+        problem = error.problem
+        if error.context:
+            opened = error.context_mark.line + 2 if error.context_mark else line
+            problem = f"{error.context} at line {opened}: {problem}"
         raise ValueError(f"{path}:{line}: {problem}") from error
     except YAMLError as error:
         raise ValueError(f"{path}: {error}") from error
