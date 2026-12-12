@@ -63,7 +63,15 @@ def frontmatter(path: Path) -> dict[str, object]:
         raise ValueError(f"{path}: missing YAML frontmatter")
     end = lines.index("---", 1)
     # The blank first line keeps YAML's line numbers equal to the file's.
-    fields = yaml.safe_load("\n".join(["", *lines[1:end]]))
+    source = "\n".join(["", *lines[1:end]])
+    try:
+        fields = yaml.safe_load(source)
+    except yaml.reader.ReaderError as error:
+        reason = str(error).partition("\n")[0]
+        line = source.count("\n", 0, error.position) + 1
+        raise ValueError(
+            f"{path}: frontmatter is not valid YAML: {reason} on line {line}"
+        ) from error
     if not isinstance(fields, dict) or not any(
         line.strip() for line in lines[end + 1 :]
     ):
@@ -110,7 +118,7 @@ def description_problems(path: Path, description: str) -> list[str]:
     return problems
 
 
-def yaml_problem(error: yaml.MarkedYAMLError) -> str:
+def _yaml_problem(error: yaml.MarkedYAMLError) -> str:
     """Each part of a YAML error with its line in the SKILL.md, on one line."""
     parts = [
         f"{text} on line {mark.line + 1}" if mark else text
@@ -138,7 +146,7 @@ def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> li
     except ValueError as error:
         return [str(error)]
     except yaml.MarkedYAMLError as error:
-        return [f"{path}: frontmatter is not valid YAML: {yaml_problem(error)}"]
+        return [f"{path}: frontmatter is not valid YAML: {_yaml_problem(error)}"]
     except yaml.YAMLError as error:
         reason = str(error).partition("\n")[0]
         return [f"{path}: frontmatter is not valid YAML: {reason}"]

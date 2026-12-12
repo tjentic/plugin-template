@@ -405,7 +405,7 @@ def test_check_allows_only_name_and_description_in_frontmatter(
         ("Use when using a mock or re-running a job.", True),
         ("Use when e2e-testing a service or CI-debugging a job.", True),
         ("Use when Dockerizing a service or SSHing into a host.", True),
-        ("Use when SOMETHING fails.", False),
+        ("Use when SOMETHing fails.", False),
         ("Use when something goes wrong.", False),
         ("Use when Something fails.", False),
         ("Use when string handling breaks.", False),
@@ -499,7 +499,7 @@ def test_check_requires_a_skill_in_each_plugin(
         ),
         (
             "name: testing\ndescription: Use when writing \x07 tests.",
-            "unacceptable character #x0007: special characters are not allowed",
+            "unacceptable character #x0007: special characters are not allowed on line 3",
         ),
     ],
 )
