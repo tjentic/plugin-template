@@ -177,7 +177,11 @@ WORKFLOW = ".github/workflows/repository-standards.yml"
 
 
 def workflow_text(selected: Iterable[str] = ()) -> str:
-    """Build a reusable-workflow caller that makes CI select what local setup did."""
+    """Build a reusable-workflow caller that makes CI select what local setup did.
+
+    PyYAML writes it because `check` compares this text byte for byte with the file a
+    repository already holds, and a second writer would change what every repository holds.
+    """
     source = files(__package__).joinpath("workflow.yml").read_text(encoding="utf-8")
     choices = list(selected)
     if not choices:

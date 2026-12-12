@@ -11,8 +11,7 @@ from pathlib import Path
 from marketplace.catalog import Catalog
 from marketplace.errors import MarketplaceError
 from ruamel.yaml import YAML
-from ruamel.yaml.error import MarkedYAMLError
-from ruamel.yaml.error import YAMLError as RuamelError
+from ruamel.yaml.error import MarkedYAMLError, YAMLError
 from tomlkit.exceptions import TOMLKitError
 
 from repo_standards.cli import update
@@ -64,8 +63,11 @@ def frontmatter(path: Path) -> dict[object, object]:
         fields = reader.load("\n".join(lines[1:end]))
     except MarkedYAMLError as error:
         line = error.problem_mark.line + 2 if error.problem_mark else 1
-        raise ValueError(f"{path}:{line}: {error.problem}") from error
-    except RuamelError as error:
+        problem = (
+            f"{error.context}: {error.problem}" if error.context else error.problem
+        )
+        raise ValueError(f"{path}:{line}: {problem}") from error
+    except YAMLError as error:
         raise ValueError(f"{path}: {error}") from error
     if not isinstance(fields, dict) or not any(
         line.strip() for line in lines[end + 1 :]

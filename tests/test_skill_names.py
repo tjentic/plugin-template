@@ -410,7 +410,8 @@ def test_check_allows_only_name_description_and_metadata_in_frontmatter(
         (
             "metadata:\n  always-on: true\n  always-on: false",
             (
-                ':6: found duplicate key "always-on" with value "False" '
+                ':6: while constructing a mapping: found duplicate key "always-on" '
+                'with value "False" '
                 '(original value: "True")'
             ),
         ),
