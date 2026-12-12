@@ -57,8 +57,12 @@ only plugin, so a skill's path has the same shape everywhere.
   and anything that changes how the agent runs belongs in the agent's tooling.
 - Skill names are flat: a family member is `errors-carriers`, not
   `errors/carriers`.
-- Frontmatter holds only `name` and `description`. The `name` equals the skill's
-  folder.
+- Frontmatter holds only `name`, `description` and `metadata`. The `name` equals
+  the skill's folder. `metadata` holds only `always-on`, written `true` or `false`.
+  TJentic puts a skill marked true in every agent's instructions, in Claude Code
+  and Codex, subagents included. Neither client reads the mark itself, so without
+  TJentic the skill loads only when an agent uses it. Mark only a short rule that
+  must hold in every reply.
 - A `description` starts `Use when` and the agent's action, such as
   `Use when writing`, in at most 250 characters: Claude Code and Codex load a
   skill when the agent's moment matches it.
@@ -158,9 +162,12 @@ reviewed commit. It checks every `plugins/<plugin>/`. The action fails for:
   of a plugin, including `skills/<name>/` and anything deeper;
 - a manifest that doesn't list each of those folders the plugin uses, in either
   client's manifest, or whose name differs from the plugin's folder;
-- frontmatter with a field other than `name` and `description`, or a `name`
-  that differs from its folder, repeats the namespace or appears twice in a
-  plugin;
+- frontmatter with a field other than `name`, `description` and `metadata`, or
+  a key named twice in one mapping;
+- a `metadata` that isn't a mapping, a key in it other than `always-on`, or an
+  `always-on` other than true or false;
+- a `name` that differs from its folder, repeats the namespace or appears twice
+  in a plugin;
 - a `description` that doesn't open `Use when` and an `-ing` action, or that
   runs over 250 characters;
 - client settings that don't select `template`, so its tasks load wherever

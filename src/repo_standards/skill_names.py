@@ -8,9 +8,10 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-import yaml
 from marketplace.catalog import Catalog
 from marketplace.errors import MarketplaceError
+from ruamel.yaml import YAML
+from ruamel.yaml.error import MarkedYAMLError, YAMLError
 from tomlkit.exceptions import TOMLKitError
 
 from repo_standards.cli import update
@@ -50,13 +51,25 @@ class Report:
     warnings: list[str]
 
 
-def frontmatter(path: Path) -> dict[str, object]:
+def frontmatter(path: Path) -> dict[object, object]:
     text = path.read_text(encoding="utf-8")
     lines = text.splitlines()
     if not lines or lines[0] != "---" or "---" not in lines[1:]:
         raise ValueError(f"{path}: missing YAML frontmatter")
     end = lines.index("---", 1)
-    fields = yaml.safe_load("\n".join(lines[1:end]))
+    # YAML 1.2 keeps `yes` and `on` as strings, and refuses a key named twice in a mapping.
+    reader = YAML(typ="safe", pure=True)
+    try:
+        fields = reader.load("\n".join(lines[1:end]))
+    except MarkedYAMLError as error:
+        line = error.problem_mark.line + 2 if error.problem_mark else 1
+        problem = error.problem
+        if error.context:
+            opened = error.context_mark.line + 2 if error.context_mark else line
+            problem = f"{error.context} at line {opened}: {problem}"
+        raise ValueError(f"{path}:{line}: {problem}") from error
+    except YAMLError as error:
+        raise ValueError(f"{path}: {error}") from error
     if not isinstance(fields, dict) or not any(
         line.strip() for line in lines[end + 1 :]
     ):
@@ -111,6 +124,23 @@ def is_language_repository(catalog: Catalog, repository: str) -> bool:
     )
 
 
+def _metadata_problems(path: Path, metadata: object) -> list[str]:
+    """A skill's metadata may only mark it always-on, which puts its text in every
+    agent's instructions where the agent's tooling reads the mark: `true` or `false`,
+    plain or quoted."""
+    if not isinstance(metadata, dict):
+        return [f"{path}: metadata is a mapping"]
+    problems = []
+    if extra := sorted(map(str, set(metadata) - {"always-on"})):
+        problems.append(
+            f"{path}: metadata holds only always-on, not " + ", ".join(extra)
+        )
+    mark = metadata.get("always-on", False)
+    if not isinstance(mark, bool) and mark not in ("true", "false"):
+        problems.append(f"{path}: metadata.always-on is true or false")
+    return problems
+
+
 def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> list[str]:
     path = skill.path
     try:
@@ -118,11 +148,13 @@ def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> li
     except ValueError as error:
         return [str(error)]
     problems: list[str] = []
-    if extra := sorted(set(fields) - {"name", "description"}):
+    if extra := sorted(map(str, set(fields) - {"name", "description", "metadata"})):
         problems.append(
-            f"{path}: frontmatter holds only name and description, not "
+            f"{path}: frontmatter holds only name, description and metadata, not "
             + ", ".join(extra)
         )
+    if "metadata" in fields:
+        problems.extend(_metadata_problems(path, fields["metadata"]))
     if (
         fields.get("name") != skill.name
         or not SLUG.fullmatch(skill.name)
@@ -232,7 +264,6 @@ def main() -> int:
         TypeError,
         TOMLKitError,
         subprocess.CalledProcessError,
-        yaml.YAMLError,
     ) as error:
         print(error, file=sys.stderr)
         return 1

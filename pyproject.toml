@@ -7,6 +7,7 @@ dependencies = [
     "tomlkit>=0.13,<1",
     "filelock>=4,<5",
     "marketplace",
+    "ruamel-yaml>=0.19.1",
 ]
 
 [project.scripts]
