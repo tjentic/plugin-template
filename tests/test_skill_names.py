@@ -503,9 +503,20 @@ def test_command_requires_the_publisher_to_select_the_template(
         ("python", "1. Run:\n\n   ```sh\n   tj handoff\n   ```\n", []),
         ("python", "The tjentic folder and a tj-like name.\n", []),
         ("work", "TJentic reloads the plugin.\n", []),
+        ("python", "Ask the harness to reload it.\n", [6]),
+        ("python", "Ask the agent harness to reload it.\n", [6]),
+        ("python", "A Harness may add `design`.\n", [6]),
+        ("python", "Read `.tjentic/config.toml`.\n", [6]),
+        ("python", "Run it in the test harness.\n", []),
+        ("python", "Call `MigrationHarness::run_pending_migrations`.\n", []),
+        ("python", "```sh\nthe harness\n```\n", []),
+        ("python", "See github.com/tjentic/dev-standards.\n", []),
+        ("work", "Where the harness provides a tool, use it.\n", [6]),
+        ("template", "Keep `.tjentic/config.toml` current.\n", [6]),
+        ("template", "Build a TJentic plugin.\n", []),
     ],
 )
-def test_a_generic_plugin_names_no_harness_outside_code(
+def test_a_plugin_names_no_harness_outside_code(
     tmp_path: Path,
     make_plugin: Callable[..., Path],
     catalog: Catalog,
@@ -518,10 +529,16 @@ def test_a_generic_plugin_names_no_harness_outside_code(
         "---\nname: testing\ndescription: Use for testing.\n---\n\n" + body,
         encoding="utf-8",
     )
+    repository = "plugin-template" if plugin == "template" else f"{plugin}-standards"
     if not lines:
-        check(tmp_path, f"{plugin}-standards", catalog)
+        check(tmp_path, repository, catalog)
         return
-    assert failures(tmp_path, catalog, f"{plugin}-standards") == [
-        f"{folder / 'skills/conventions/testing/SKILL.md'}: {plugin} is a generic "
-        "plugin, so its skills name no harness; lines " + ", ".join(map(str, lines))
+    reason = (
+        f"{plugin} skills hold without a harness, so they name none"
+        if plugin in {"template", "work"}
+        else f"{plugin} is a generic plugin, so its skills name no TJ or harness"
+    )
+    assert failures(tmp_path, catalog, repository) == [
+        f"{folder / 'skills/conventions/testing/SKILL.md'}: {reason}; lines "
+        + ", ".join(map(str, lines))
     ]
