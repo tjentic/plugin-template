@@ -47,7 +47,7 @@ class Report:
     warnings: list[str]
 
 
-def frontmatter_text(path: Path) -> tuple[str, list[str]]:
+def _frontmatter_text(path: Path) -> tuple[str, list[str]]:
     """The YAML between a skill's `---` lines, and the lines after them."""
     lines = path.read_text(encoding="utf-8").splitlines()
     if not lines or lines[0] != "---" or "---" not in lines[1:]:
@@ -57,7 +57,7 @@ def frontmatter_text(path: Path) -> tuple[str, list[str]]:
 
 
 def frontmatter(path: Path) -> dict[str, object]:
-    text, body = frontmatter_text(path)
+    text, body = _frontmatter_text(path)
     fields = yaml.safe_load(text)
     if not isinstance(fields, dict) or not any(line.strip() for line in body):
         raise ValueError(f"{path}: expected skill metadata and instructions")
@@ -94,24 +94,27 @@ def is_language_repository(catalog: Catalog, repository: str) -> bool:
     )
 
 
-def metadata_problems(path: Path, metadata: object) -> list[str]:
-    """A skill's metadata may only mark it always-on, which puts its text in every
-    agent's instructions where the agent's tooling reads the mark.
+def _written(path: Path) -> object:
+    """The frontmatter as written: every scalar a string, and no merge key expanded."""
+    return yaml.load(_frontmatter_text(path)[0], Loader=yaml.BaseLoader)
 
-    The mark is the scalar `true` or `false`, plain or quoted, as written: YAML 1.1
-    also reads `yes` and `on` as true, and a YAML 1.2 reader doesn't.
+
+def _metadata_problems(path: Path, metadata: object) -> list[str]:
+    """A skill's metadata, as written, may only mark it always-on, which puts its text in
+    every agent's instructions where the agent's tooling reads the mark.
+
+    The mark is the scalar `true` or `false`, plain or quoted: YAML 1.1 also reads `yes`
+    and `on` as true, and a YAML 1.2 reader doesn't.
     """
     if not isinstance(metadata, dict):
         return [f"{path}: metadata is a mapping"]
     problems = []
-    if extra := sorted(str(key) for key in metadata if key != "always-on"):
+    if extra := sorted(set(metadata) - {"always-on"}):
         problems.append(
             f"{path}: metadata holds only always-on, not " + ", ".join(extra)
         )
-    if "always-on" in metadata:
-        written = yaml.load(frontmatter_text(path)[0], Loader=yaml.BaseLoader)
-        if written["metadata"].get("always-on") not in ("true", "false"):
-            problems.append(f"{path}: metadata.always-on is true or false")
+    if metadata.get("always-on", "false") not in ("true", "false"):
+        problems.append(f"{path}: metadata.always-on is true or false")
     return problems
 
 
@@ -122,14 +125,16 @@ def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> li
     except ValueError as error:
         return [str(error)]
     problems: list[str] = []
-    if extra := sorted(
-        str(key) for key in fields if key not in {"name", "description", "metadata"}
-    ):
+    written = _written(path)
+    if not isinstance(written, dict):
+        written = {}
+    if extra := sorted(set(written) - {"name", "description", "metadata"}):
         problems.append(
             f"{path}: frontmatter holds only name, description and metadata, not "
             + ", ".join(extra)
         )
-    problems.extend(metadata_problems(path, fields.get("metadata", {})))
+    if "metadata" in written:
+        problems.extend(_metadata_problems(path, written["metadata"]))
     if (
         fields.get("name") != skill.name
         or not SLUG.fullmatch(skill.name)

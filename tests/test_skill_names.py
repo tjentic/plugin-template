@@ -403,8 +403,12 @@ def test_check_allows_only_name_description_and_metadata_in_frontmatter(
         ("metadata:\n  always-on: yes", "metadata.always-on is true or false"),
         ("metadata:\n  always-on: on", "metadata.always-on is true or false"),
         ("metadata:\n  always-on: true#draft", "metadata.always-on is true or false"),
+        (
+            "<<: {metadata: {always-on: true}}",
+            "frontmatter holds only name, description and metadata, not <<",
+        ),
         ("metadata:\n  always-on: '\"true\"'", "metadata.always-on is true or false"),
-        ("metadata:\n  on: true", "metadata holds only always-on, not True"),
+        ("metadata:\n  on: true", "metadata holds only always-on, not on"),
         (
             "metadata:\n  1: a\n  owner: b",
             "metadata holds only always-on, not 1, owner",
