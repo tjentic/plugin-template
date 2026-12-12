@@ -14,6 +14,13 @@ Instead of: Don't add aliases, shims, fallbacks or old names.
 Write: Replace the old name outright.
 ```
 
+Write the `description` as the moments the skill loads in: `Use when`, then the agent's action in its own words, naming the commands it runs, the files and code it edits and the phrases the user says. Make it fire on everyday work in its subject, such as an ordinary helper function, and stay quiet on unrelated work. Put the key moment first.
+
+```text
+Instead of: Use when modelling Rust values, newtypes, entities or aggregates.
+Write: Use when writing, changing or reviewing any Rust function, method, struct, enum, trait or impl block, including small helpers.
+```
+
 ## Check
 
-Check that every line is an example, or a rule adding a constraint a competent agent would not otherwise follow, with no reason, source or date.
+Check that every line is an example, or a rule adding a constraint a competent agent would not otherwise follow, with no reason, source or date, and that the description names the agent's actions in the moments the skill applies.

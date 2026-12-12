@@ -59,6 +59,9 @@ only plugin, so a skill's path has the same shape everywhere.
   `errors/carriers`.
 - Frontmatter holds only `name` and `description`. The `name` equals the skill's
   folder.
+- A `description` starts `Use when` and the agent's action, such as
+  `Use when writing`, in at most 250 characters: Claude Code and Codex load a
+  skill when the agent's moment matches it.
 - Both manifests list the folders the plugin uses:
   `"skills": ["./skills/conventions/", "./skills/tasks/"]`. Claude Code adds
   listed folders to `skills/` and finds nothing nested otherwise, while Codex
