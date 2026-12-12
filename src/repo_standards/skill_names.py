@@ -33,7 +33,14 @@ FENCE = re.compile(
 )
 LINK = re.compile(r"\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
 TEMPLATE = "template"
-HARNESS = re.compile(r"\bTJ(?:entic)?\b|`tj[ `]|\btj [a-z]")
+# Every plugin holds with or without a harness, so none names one or its folder.
+HARNESS_NAMES = re.compile(
+    r"(?<![\w.])\.tjentic\b|(?i:\b(?:the|an?)\s+(?:agent\s+)?harness\b)"
+)
+# A generic plugin also names neither TJ nor a `tj` command; a setting plugin may.
+GENERIC_NAMES = re.compile(
+    r"\bTJ(?:entic)?\b|`tj[ `]|\btj [a-z]|" + HARNESS_NAMES.pattern
+)
 # The plugins that hold one setting; every other plugin is generic.
 SETTING_PLUGINS = frozenset({"company", "personal", "template", "work"})
 
@@ -86,13 +93,13 @@ def pointers(root: Path, plugin: Path, skill: Path) -> list[str]:
     return found
 
 
-def harness_lines(text: str) -> list[int]:
-    """Numbers of the lines outside code fences that name TJentic or a `tj` command."""
+def harness_lines(text: str, names: re.Pattern[str]) -> list[int]:
+    """Numbers of the lines outside code fences that `names` matches."""
     prose = FENCE.sub(lambda fence: "\n" * fence[0].count("\n"), text)
     return [
         number
         for number, line in enumerate(prose.splitlines(), 1)
-        if HARNESS.search(line)
+        if names.search(line)
     ]
 
 
@@ -132,12 +139,19 @@ def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> li
             f"{path}: put the rule in this skill instead of linking to "
             + ", ".join(linked)
         )
-    if namespace not in SETTING_PLUGINS and (
-        lines := harness_lines(path.read_text(encoding="utf-8"))
+    generic = namespace not in SETTING_PLUGINS
+    if lines := harness_lines(
+        path.read_text(encoding="utf-8"), GENERIC_NAMES if generic else HARNESS_NAMES
     ):
         problems.append(
-            f"{path}: {namespace} is a generic plugin, so its skills name no "
-            "harness; lines " + ", ".join(map(str, lines))
+            f"{path}: "
+            + (
+                f"{namespace} is a generic plugin, so its skills name no TJ or harness"
+                if generic
+                else f"{namespace} skills hold without a harness, so they name none"
+            )
+            + "; lines "
+            + ", ".join(map(str, lines))
         )
     return problems
 
