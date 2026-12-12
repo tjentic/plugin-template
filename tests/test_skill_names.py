@@ -155,6 +155,31 @@ def test_python_hook_requires_project_plugins(
             False,
             True,
         ),
+        (
+            "- ```md\n  [Example](../../../../../docs/example.md)\n  ```\nDraw it.",
+            False,
+            True,
+        ),
+        (
+            "Steps:\n\n   ```md\n   [Example](../../../../../docs/example.md)\n   ```\n",
+            False,
+            True,
+        ),
+        (
+            "````md\n```\n[Example](../../../../../docs/example.md)\n```\n````\n",
+            False,
+            True,
+        ),
+        (
+            "~~~md\n[Example](../../../../../docs/example.md)\n~~~\nDraw it.",
+            False,
+            True,
+        ),
+        (
+            "```md\nExample\n```\nRead [the rule](../../../../../docs/rule.md).",
+            False,
+            False,
+        ),
         ("# Diagram\n\nDraw in Mermaid.", True, False),
     ],
 )
