@@ -8,7 +8,6 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-import yaml
 from marketplace.catalog import Catalog
 from marketplace.errors import MarketplaceError
 from ruamel.yaml import YAML
@@ -39,8 +38,6 @@ TRIGGER = re.compile(r"Use when (?!(?:some|any|no|every)thing\b)(?:\w+-)*\w+ing\
 # Claude Code drops descriptions when its skill listing outgrows its budget.
 DESCRIPTION_LIMIT = 250
 TEMPLATE = "template"
-# YAML 1.2 keeps `yes` and `on` as strings, and refuses a key named twice in a mapping.
-READER = YAML(typ="safe", pure=True)
 
 
 class PluginCheckError(RepoStandardsError):
@@ -61,8 +58,10 @@ def frontmatter(path: Path) -> dict[object, object]:
     if not lines or lines[0] != "---" or "---" not in lines[1:]:
         raise ValueError(f"{path}: missing YAML frontmatter")
     end = lines.index("---", 1)
+    # YAML 1.2 keeps `yes` and `on` as strings, and refuses a key named twice in a mapping.
+    reader = YAML(typ="safe", pure=True)
     try:
-        fields = READER.load("\n".join(lines[1:end]))
+        fields = reader.load("\n".join(lines[1:end]))
     except MarkedYAMLError as error:
         line = error.problem_mark.line + 2 if error.problem_mark else 1
         raise ValueError(f"{path}:{line}: {error.problem}") from error
@@ -262,7 +261,6 @@ def main() -> int:
         TypeError,
         TOMLKitError,
         subprocess.CalledProcessError,
-        yaml.YAMLError,
     ) as error:
         print(error, file=sys.stderr)
         return 1
