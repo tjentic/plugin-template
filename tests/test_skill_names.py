@@ -378,19 +378,90 @@ def test_check_accepts_one_path_string_and_rejects_a_missing_manifest(
     ]
 
 
-def test_check_allows_only_name_and_description_in_frontmatter(
+def test_check_allows_only_name_description_and_metadata_in_frontmatter(
     tmp_path: Path, make_plugin: Callable[..., Path], catalog: Catalog
 ) -> None:
     plugin = make_plugin(tmp_path, "sample", ["conventions/testing"])
     path = plugin / "skills/conventions/testing/SKILL.md"
     path.write_text(
         "---\nname: testing\ndescription: Use when writing tests.\nkind: convention\n"
-        "metadata:\n  owner: me\n---\nTest it.\n",
+        "metadata:\n  owner: me\n  always-on: yes please\n---\nTest it.\n",
         encoding="utf-8",
     )
     assert failures(tmp_path, catalog) == [
-        f"{path}: frontmatter holds only name and description, not kind, metadata"
+        f"{path}: frontmatter holds only name, description and metadata, not kind",
+        f"{path}: metadata holds only always-on, not owner",
+        f"{path}: metadata.always-on is true or false",
     ]
+
+
+@pytest.mark.parametrize(
+    ("metadata", "problem"),
+    [
+        ("metadata: always-on", ": metadata is a mapping"),
+        ("metadata:", ": metadata is a mapping"),
+        ("metadata:\n  always-on: yes", ": metadata.always-on is true or false"),
+        ("metadata:\n  always-on: 1", ": metadata.always-on is true or false"),
+        ("metadata:\n  on: true", ": metadata holds only always-on, not on"),
+        (
+            "metadata:\n  1: a\n  owner: b",
+            ": metadata holds only always-on, not 1, owner",
+        ),
+        (
+            "metadata:\n  always-on: true\n  always-on: false",
+            (
+                ':6: found duplicate key "always-on" with value "False" '
+                '(original value: "True")'
+            ),
+        ),
+        ("metadata: &a [*a]", ": metadata is a mapping"),
+        (
+            "metadata: &a {always-on: *a}",
+            ": metadata.always-on is true or false",
+        ),
+        (
+            "kind: &a [*a]",
+            ": frontmatter holds only name, description and metadata, not kind",
+        ),
+    ],
+)
+def test_check_names_the_file_of_metadata_it_refuses(
+    tmp_path: Path,
+    make_plugin: Callable[..., Path],
+    catalog: Catalog,
+    metadata: str,
+    problem: str,
+) -> None:
+    plugin = make_plugin(tmp_path, "sample", ["conventions/testing"])
+    path = plugin / "skills/conventions/testing/SKILL.md"
+    path.write_text(
+        f"---\nname: testing\ndescription: Use when writing tests.\n{metadata}\n---\nTest it.\n",
+        encoding="utf-8",
+    )
+    assert failures(tmp_path, catalog) == [f"{path}{problem}"]
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        "metadata:\n  always-on: true",
+        "metadata:\n  always-on: false",
+        'metadata:\n  always-on: "true"',
+        "metadata: {always-on: true}",
+        "metadata:\n  always-on: true  # every reply",
+    ],
+)
+def test_check_accepts_a_skill_marked_always_on(
+    tmp_path: Path, make_plugin: Callable[..., Path], catalog: Catalog, metadata: str
+) -> None:
+    plugin = make_plugin(tmp_path, "sample", ["conventions/testing"])
+    path = plugin / "skills/conventions/testing/SKILL.md"
+    path.write_text(
+        f"---\nname: testing\ndescription: Use when writing tests.\n{metadata}\n---\n"
+        "Test it.\n\n    always-on: yes\n",
+        encoding="utf-8",
+    )
+    assert check(tmp_path, "sample", catalog).identities == ["sample:testing"]
 
 
 @pytest.mark.parametrize(
