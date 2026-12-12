@@ -641,3 +641,19 @@ def test_command_requires_the_publisher_to_select_the_template(
     assert (result.returncode == 0) == selected, result.stderr
     if not selected:
         assert result.stderr.count("--select template") == 1
+
+
+def test_check_reports_a_repeated_key_beside_the_skill_s_other_problems(
+    tmp_path: Path, make_plugin: Callable[..., Path], catalog: Catalog
+) -> None:
+    plugin = make_plugin(tmp_path, "sample", ["conventions/testing"])
+    path = plugin / "skills/conventions/testing/SKILL.md"
+    path.write_text(
+        "---\nname: other\ndescription: Use when writing tests.\n"
+        "metadata:\n  always-on: true\n  always-on: true\n---\nTest it.\n",
+        encoding="utf-8",
+    )
+    assert failures(tmp_path, catalog) == [
+        f"{path}: frontmatter repeats always-on",
+        f"{path}: use a valid skill name matching its directory",
+    ]

@@ -115,13 +115,17 @@ def is_language_repository(catalog: Catalog, repository: str) -> bool:
     )
 
 
-class _RepeatedKeyError(ValueError):
+class _RepeatedKeyError(RepoStandardsError):
     """A mapping in a skill's frontmatter names a key twice."""
 
 
 class _WrittenLoader(yaml.BaseLoader):
     """Reads YAML as written, refusing a mapping that repeats a key: readers differ on
-    which value it keeps."""
+    which value it keeps.
+
+    `ruamel.yaml` refuses repeated keys itself, but would be a second YAML library
+    beside PyYAML for this one check.
+    """
 
     def construct_mapping(
         self, node: yaml.MappingNode, deep: bool = False
@@ -166,7 +170,8 @@ def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> li
     try:
         written = _written(path)
     except _RepeatedKeyError as error:
-        return [f"{path}: frontmatter repeats {error}"]
+        problems.append(f"{path}: frontmatter repeats {error}")
+        written = {}
     if not isinstance(written, dict):
         written = {}
     if extra := sorted(set(written) - {"name", "description", "metadata"}):

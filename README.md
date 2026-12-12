@@ -162,10 +162,12 @@ reviewed commit. It checks every `plugins/<plugin>/`. The action fails for:
   of a plugin, including `skills/<name>/` and anything deeper;
 - a manifest that doesn't list each of those folders the plugin uses, in either
   client's manifest, or whose name differs from the plugin's folder;
-- frontmatter with a field other than `name`, `description` and `metadata`, a
-  `metadata` key other than `always-on`, an `always-on` other than true or
-  false, or a `name` that differs from its folder, repeats the namespace or
-  appears twice in a plugin;
+- frontmatter with a field other than `name`, `description` and `metadata`, or
+  a key named twice in one mapping;
+- a `metadata` that isn't a mapping, a key in it other than `always-on`, or an
+  `always-on` other than true or false;
+- a `name` that differs from its folder, repeats the namespace or appears twice
+  in a plugin;
 - a `description` that doesn't open `Use when` and an `-ing` action, or that
   runs over 250 characters;
 - client settings that don't select `template`, so its tasks load wherever
