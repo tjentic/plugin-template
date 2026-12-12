@@ -32,6 +32,9 @@ FENCE = re.compile(
     re.MULTILINE | re.DOTALL,
 )
 LINK = re.compile(r"\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
+TRIGGER = re.compile(r"Use when (?!(?:some|any|no|every)thing\b)(?:\w+-)*\w+ing\b")
+# Claude Code drops descriptions when its skill listing outgrows its budget.
+DESCRIPTION_LIMIT = 250
 TEMPLATE = "template"
 
 
@@ -84,6 +87,23 @@ def pointers(root: Path, plugin: Path, skill: Path) -> list[str]:
         ):
             found.append(target)
     return found
+
+
+def description_problems(path: Path, description: str) -> list[str]:
+    """Rules broken by a description, the text a host matches to load the skill."""
+    problems = []
+    description = description.strip()
+    if not TRIGGER.match(description):
+        problems.append(
+            f"{path}: start the description with 'Use when' and the agent's "
+            "action, such as 'Use when writing'"
+        )
+    if len(description) > DESCRIPTION_LIMIT:
+        problems.append(
+            f"{path}: shorten the description to {DESCRIPTION_LIMIT} characters, "
+            f"from {len(description)}"
+        )
+    return problems
 
 
 def is_language_repository(catalog: Catalog, repository: str) -> bool:
@@ -146,6 +166,8 @@ def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> li
     description = fields.get("description")
     if not isinstance(description, str) or not description.strip():
         problems.append(f"{path}: describe when to use the skill")
+    else:
+        problems.extend(description_problems(path, description))
     if linked := pointers(root, plugin, path):
         problems.append(
             f"{path}: put the rule in this skill instead of linking to "

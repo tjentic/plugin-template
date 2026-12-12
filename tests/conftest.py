@@ -83,7 +83,7 @@ def catalog(published_marketplace: Path) -> Catalog:
 
 
 def skill_text(name: str, body: str = "Use it.", extra: str = "") -> str:
-    return f"---\nname: {name}\ndescription: Use for {name}.\n{extra}---\n\n{body}\n"
+    return f"---\nname: {name}\ndescription: Use when writing {name}.\n{extra}---\n\n{body}\n"
 
 
 @pytest.fixture
