@@ -446,7 +446,7 @@ def test_check_names_the_file_of_metadata_it_refuses(
     assert failures(tmp_path, catalog) == [f"{path}{problem}"]
 
 
-def test_check_names_the_file_of_a_yaml_error_that_has_no_position(
+def test_check_names_the_file_of_a_yaml_error_that_has_no_line_mark(
     tmp_path: Path, make_plugin: Callable[..., Path], catalog: Catalog
 ) -> None:
     plugin = make_plugin(tmp_path, "sample", ["conventions/testing"])
@@ -456,9 +456,10 @@ def test_check_names_the_file_of_a_yaml_error_that_has_no_position(
         "Test it.\n",
         encoding="utf-8",
     )
-    assert failures(tmp_path, catalog)[0] == (
-        f"{path}: unacceptable character #x0007: special characters are not allowed"
-    )
+    assert failures(tmp_path, catalog) == [
+        f"{path}: unacceptable character #x0007: special characters are not allowed",
+        '  in "<unicode string>", position 57',
+    ]
 
 
 @pytest.mark.parametrize(
