@@ -32,8 +32,7 @@ FENCE = re.compile(
     re.MULTILINE | re.DOTALL,
 )
 LINK = re.compile(r"\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
-# A description names the moment a host should load the skill: the agent's action.
-TRIGGER = re.compile(r"Use when (?:\w+-)*\w+ing\b")
+TRIGGER = re.compile(r"Use when (?!(?:some|any|no|every)thing\b)(?:\w+-)*\w+ing\b")
 # Claude Code drops descriptions when its skill listing outgrows its budget.
 DESCRIPTION_LIMIT = 250
 TEMPLATE = "template"

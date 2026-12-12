@@ -402,6 +402,7 @@ def test_check_allows_only_name_and_description_in_frontmatter(
         ("Use when cherry-picking or force-pushing commits.", True),
         ("Use for tests.", False),
         ("Use when the user asks for tests.", False),
+        ("Use when something goes wrong.", False),
         ("Apply the testing convention when writing tests.", False),
     ],
 )
