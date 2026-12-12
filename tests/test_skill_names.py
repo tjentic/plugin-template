@@ -47,7 +47,7 @@ def test_published_identity(
             tmp_path / "plugins" / plugin / "skills/conventions" / skill / "SKILL.md"
         ).write_text(
             f"---\nname: {declared}\n"
-            "description: Review the README.\n---\nRead the guide.\n",
+            "description: Use when reviewing the README.\n---\nRead the guide.\n",
             encoding="utf-8",
         )
     result = subprocess.run(
@@ -197,7 +197,7 @@ def test_rules_live_in_their_skill(
     for name in ("diagram", "page-layout"):
         folder = plugin / "skills/conventions" / name
         (folder / "SKILL.md").write_text(
-            f"---\nname: {name}\ndescription: Use for {name}.\n---\n\n{body}\n",
+            f"---\nname: {name}\ndescription: Use when writing {name}.\n---\n\n{body}\n",
             encoding="utf-8",
         )
     select_template(tmp_path)
@@ -291,7 +291,7 @@ def test_check_rejects_a_plugin_or_skills_at_the_repository_root(
     root_skill = tmp_path / "skills/testing/SKILL.md"
     root_skill.parent.mkdir(parents=True)
     root_skill.write_text(
-        "---\nname: testing\ndescription: Use for tests.\n---\nTest it.\n",
+        "---\nname: testing\ndescription: Use when writing tests.\n---\nTest it.\n",
         encoding="utf-8",
     )
     assert failures(tmp_path, catalog) == [
@@ -384,13 +384,45 @@ def test_check_allows_only_name_and_description_in_frontmatter(
     plugin = make_plugin(tmp_path, "sample", ["conventions/testing"])
     path = plugin / "skills/conventions/testing/SKILL.md"
     path.write_text(
-        "---\nname: testing\ndescription: Use for tests.\nkind: convention\n"
+        "---\nname: testing\ndescription: Use when writing tests.\nkind: convention\n"
         "metadata:\n  owner: me\n---\nTest it.\n",
         encoding="utf-8",
     )
     assert failures(tmp_path, catalog) == [
         f"{path}: frontmatter holds only name and description, not kind, metadata"
     ]
+
+
+@pytest.mark.parametrize(
+    ("description", "valid"),
+    [
+        ("Use when writing any Rust function.", True),
+        ('"Use when running gh: issues, pull requests or comments."', True),
+        ("Use when quoting C++ code. Never use it unasked.", True),
+        ("Use for tests.", False),
+        ("Use when the user asks for tests.", False),
+        ("Apply the testing convention when writing tests.", False),
+        ("Use when writing tests." + " And more." * 30, False),
+    ],
+)
+def test_check_requires_a_description_that_names_the_agents_action(
+    tmp_path: Path,
+    make_plugin: Callable[..., Path],
+    catalog: Catalog,
+    description: str,
+    valid: bool,
+) -> None:
+    plugin = make_plugin(tmp_path, "sample", ["conventions/testing"])
+    path = plugin / "skills/conventions/testing/SKILL.md"
+    path.write_text(
+        f"---\nname: testing\ndescription: {description}\n---\nTest it.\n",
+        encoding="utf-8",
+    )
+    if valid:
+        check(tmp_path, "sample", catalog)
+    else:
+        [line] = failures(tmp_path, catalog)
+        assert line.startswith(f"{path}: ")
 
 
 def test_check_rejects_one_name_in_both_folders(
