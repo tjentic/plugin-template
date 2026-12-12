@@ -32,12 +32,12 @@ FENCE = re.compile(
     re.MULTILINE | re.DOTALL,
 )
 LINK = re.compile(r"\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
-# The action ends in a lowercase -ing word with a vowel before the ing, after
-# any hyphenated prefix such as e2e- or CI-. That rejects string, Spring and
-# Something, though it can't tell every noun from a verb.
+# The action is an -ing word, after any hyphenated prefix such as e2e- or CI-,
+# with a lowercase vowel before the ing or an acronym such as SSH, and isn't
+# something, anything, nothing or everything in any case.
 TRIGGER = re.compile(
-    r"Use when (?!(?:some|any|no|every)thing\b)"
-    r"(?:[A-Za-z0-9]+-)*[a-z]*[aeiouy][a-z]*ing\b"
+    r"Use when (?!(?i:(?:some|any|no|every)thing)\b)"
+    r"(?:[A-Za-z0-9]+-)*(?:[A-Za-z]*[aeiouy][a-z]*|[A-Z]{2,}[a-z]*)ing\b"
 )
 # Claude Code drops descriptions when its skill listing outgrows its budget.
 DESCRIPTION_LIMIT = 250
@@ -110,6 +110,19 @@ def description_problems(path: Path, description: str) -> list[str]:
     return problems
 
 
+def yaml_problem(error: yaml.MarkedYAMLError) -> str:
+    """Each part of a YAML error with its line in the SKILL.md, on one line."""
+    parts = [
+        f"{text} on line {mark.line + 1}" if mark else text
+        for text, mark in (
+            (error.context, error.context_mark),
+            (error.problem, error.problem_mark),
+        )
+        if text
+    ]
+    return ", ".join(parts)
+
+
 def is_language_repository(catalog: Catalog, repository: str) -> bool:
     """A language's root plugin is the one the marketplace selects from file names."""
     return any(
@@ -125,10 +138,10 @@ def skill_problems(root: Path, plugin: Path, namespace: str, skill: Skill) -> li
     except ValueError as error:
         return [str(error)]
     except yaml.MarkedYAMLError as error:
-        where = f"{path}:{error.problem_mark.line + 1}" if error.problem_mark else path
-        return [f"{where}: frontmatter is not valid YAML: {error.problem}"]
+        return [f"{path}: frontmatter is not valid YAML: {yaml_problem(error)}"]
     except yaml.YAMLError as error:
-        return [f"{path}: frontmatter is not valid YAML: {error}"]
+        reason = str(error).partition("\n")[0]
+        return [f"{path}: frontmatter is not valid YAML: {reason}"]
     problems: list[str] = []
     if extra := sorted(set(fields) - {"name", "description"}):
         problems.append(

@@ -161,10 +161,12 @@ reviewed commit. It checks every `plugins/<plugin>/`. The action fails for:
 - frontmatter with a field other than `name` and `description`, or a `name`
   that differs from its folder, repeats the namespace or appears twice in a
   plugin;
-- a `description` that doesn't open `Use when` and a lowercase word ending in
-  `-ing` with a vowel before the `ing`, which rejects `string` or `Something`
-  but not every noun, or that
-  runs over 250 characters;
+- a `description` that runs over 250 characters, or doesn't open `Use when`
+  and an action ending in `ing`. The action may follow a hyphenated prefix such
+  as `e2e-`, and has a lowercase vowel (`a`, `e`, `i`, `o`, `u` or `y`) before
+  its `ing`, or is an acronym such as `SSHing`. `something`, `anything`,
+  `nothing` and `everything` fail in any case. The check rejects `string` and
+  `Spring`, but not every noun;
 - client settings that don't select `template`, so its tasks load wherever
   skills are written;
 - a rule that lives outside the skill that applies it: a file under
