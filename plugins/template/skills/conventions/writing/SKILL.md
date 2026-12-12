@@ -14,7 +14,7 @@ Instead of: Don't add aliases, shims, fallbacks or old names.
 Write: Replace the old name outright.
 ```
 
-Write the `description` as the moments the skill loads in: `Use when`, then the agent's action in its own words, naming the commands it runs, the files and code it edits and the phrases the user says. Make it fire on everyday work in its subject, such as an ordinary helper function, and stay quiet on unrelated work. Put the key moment first.
+Write the `description` as the moments the skill loads in: `Use when`, then the agent's action in its own words, naming the commands it runs, the files and code it edits and the phrases the user says. Make it fire on everyday work in its subject, such as an ordinary helper function: cover every moment the body governs, including reviewing and choosing before any code exists, and end a list of examples with "or other …". Keep the qualifier, such as the language, that keeps it quiet on unrelated work. Put the key moment first.
 
 ```text
 Instead of: Use when modelling Rust values, newtypes, entities or aggregates.
