@@ -1,6 +1,7 @@
 """Select contributor plugins from the tjentic marketplace's plugin list."""
 
 import json
+import re
 from collections.abc import Iterable, MutableMapping
 from importlib.resources import files
 from pathlib import PurePosixPath
@@ -18,6 +19,13 @@ CODEX = ".codex/config.toml"
 # Before the central marketplace, each publisher was its own `tjentic-<publisher>`
 # marketplace. Applying removes them and the plugins installed from them.
 RETIRED_MARKETPLACE_PREFIX = "tjentic-"
+# The marketplace's addresses before it moved to tommystandards. Applying replaces them.
+MOVED_SOURCES = frozenset(
+    {
+        f"tjentic/{MARKETPLACE_REPOSITORY}",
+        f"https://github.com/tjentic/{MARKETPLACE_REPOSITORY}.git",
+    }
+)
 
 
 class SelectionError(RepoStandardsError):
@@ -137,8 +145,14 @@ def merge(
             if settings[key] is not True:
                 settings[key] = True
                 changes.append(".".join(path))
+        elif settings[key] in MOVED_SOURCES and key in {"repo", "source"}:
+            settings[key] = expected
+            changes.append(".".join(path))
         elif settings[key] != expected:
-            raise SelectionError(f"Conflicting marketplace setting at {'.'.join(path)}")
+            raise SelectionError(
+                f"Conflicting marketplace setting at {'.'.join(path)}: "
+                f"expected {json.dumps(expected)}"
+            )
     return changes
 
 
@@ -174,6 +188,25 @@ def render_updates(
 
 
 WORKFLOW = ".github/workflows/repository-standards.yml"
+
+
+# The caller `workflow_text` wrote before the move, under the old organization.
+MOVED_CALLER = re.compile(
+    r"uses: tjentic/plugin-template/\.github/workflows/repository-standards\.yml@[0-9a-f]{40}"
+)
+CALLER = re.compile(
+    r"uses: tommystandards/plugin-template/\.github/workflows/repository-standards\.yml@[0-9a-f]{40}"
+)
+
+
+def is_moved_caller(existing: str, desired: str) -> bool:
+    """Whether `existing` is `desired` as generated before the move to tommystandards."""
+    uses = CALLER.search(desired)
+    return (
+        uses is not None
+        and MOVED_CALLER.search(existing) is not None
+        and MOVED_CALLER.sub(uses.group(0), existing) == desired
+    )
 
 
 def workflow_text(selected: Iterable[str] = ()) -> str:

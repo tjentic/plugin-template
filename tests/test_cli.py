@@ -59,7 +59,9 @@ def test_rust_repository_gets_the_rust_plugin(tmp_path: Path) -> None:
     assert command(tmp_path, "apply").returncode == 0
     assert json.loads((tmp_path / CLAUDE).read_text()) == {
         "extraKnownMarketplaces": {
-            "tjentic": {"source": {"source": "github", "repo": "tommystandards/marketplace"}}
+            "tjentic": {
+                "source": {"source": "github", "repo": "tommystandards/marketplace"}
+            }
         },
         "enabledPlugins": {"rust@tjentic": True},
     }
@@ -161,6 +163,19 @@ def test_workflow_carries_the_selection_into_ci(tmp_path: Path) -> None:
     (tmp_path / WORKFLOW).write_text("custom workflow\n", encoding="utf-8")
     assert command(tmp_path, "apply", *args).returncode != 0
     assert (tmp_path / WORKFLOW).read_text() == "custom workflow\n"
+
+
+def test_a_caller_generated_before_the_move_is_replaced(tmp_path: Path) -> None:
+    args = ["--select", "learning", "--workflow"]
+    assert command(tmp_path, "apply", *args).returncode == 0
+    current = (tmp_path / WORKFLOW).read_text(encoding="utf-8")
+    old = current.replace("uses: tommystandards/", "uses: tjentic/").replace(
+        current.split("@")[1][:40], "a" * 40
+    )
+    (tmp_path / WORKFLOW).write_text(old, encoding="utf-8")
+    assert command(tmp_path, "check", *args).returncode == 1
+    assert command(tmp_path, "apply", *args).returncode == 0
+    assert (tmp_path / WORKFLOW).read_text(encoding="utf-8") == current
 
 
 def test_workflow_without_a_selection_passes_no_inputs(tmp_path: Path) -> None:

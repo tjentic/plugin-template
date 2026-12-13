@@ -1,4 +1,5 @@
 import json
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -21,7 +22,9 @@ def test_required_entries_select_a_detected_plugin(catalog: Catalog) -> None:
     required = required_entries(["Cargo.toml", "src/lib.rs"], catalog, [])
     assert required[CLAUDE] == {
         "extraKnownMarketplaces": {
-            "tjentic": {"source": {"source": "github", "repo": "tommystandards/marketplace"}}
+            "tjentic": {
+                "source": {"source": "github", "repo": "tommystandards/marketplace"}
+            }
         },
         "enabledPlugins": {"rust@tjentic": True},
     }
@@ -146,8 +149,41 @@ def test_render_updates_report_a_conflicting_tjentic_marketplace(
             }
         )
     }
-    with pytest.raises(SelectionError, match="Conflicting marketplace setting"):
+    with pytest.raises(
+        SelectionError,
+        match='Conflicting marketplace setting at .*: expected "github"',
+    ):
         render_updates(required_entries(["a.py"], catalog, []), existing)
+
+
+def test_render_updates_move_the_marketplace_from_its_old_organization(
+    catalog: Catalog,
+) -> None:
+    existing = {
+        CLAUDE: json.dumps(
+            {
+                "extraKnownMarketplaces": {
+                    "tjentic": {
+                        "source": {"source": "github", "repo": "tjentic/marketplace"}
+                    }
+                },
+                "enabledPlugins": {"python@tjentic": True},
+            }
+        ),
+        CODEX: '[marketplaces.tjentic]\nsource_type = "git"\n'
+        'source = "https://github.com/tjentic/marketplace.git"\n\n'
+        '[plugins."python@tjentic"]\nenabled = true\n',
+    }
+    updates = render_updates(required_entries(["a.py"], catalog, []), existing)
+    claude = json.loads(updates[CLAUDE])
+    assert claude["extraKnownMarketplaces"]["tjentic"]["source"]["repo"] == (
+        "tommystandards/marketplace"
+    )
+    codex = tomllib.loads(updates[CODEX])
+    assert codex["marketplaces"]["tjentic"]["source"] == (
+        "https://github.com/tommystandards/marketplace.git"
+    )
+    assert render_updates(required_entries(["a.py"], catalog, []), updates) == {}
 
 
 def test_starter_files_carry_the_selection_into_the_workflow(catalog: Catalog) -> None:

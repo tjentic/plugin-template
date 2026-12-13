@@ -18,6 +18,7 @@ from repo_standards.errors import RepoStandardsError
 from repo_standards.selection import (
     CLAUDE,
     WORKFLOW,
+    is_moved_caller,
     render_updates,
     required_entries,
     workflow_text,
@@ -83,7 +84,9 @@ def update(
         ):
             raise ValueError(f"Expected repository-owned workflow at {path}")
         desired = workflow_text(selected)
-        if not path.exists():
+        if not path.exists() or is_moved_caller(
+            path.read_text(encoding="utf-8"), desired
+        ):
             updates[WORKFLOW] = desired
         elif path.read_text(encoding="utf-8") != desired:
             raise ValueError(
