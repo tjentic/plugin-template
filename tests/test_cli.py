@@ -11,7 +11,7 @@ from repo_standards.selection import CLAUDE, CODEX, WORKFLOW
 LEGACY_CLAUDE = {
     "extraKnownMarketplaces": {
         "tjentic-python": {
-            "source": {"source": "github", "repo": "tjentic/python-standards"}
+            "source": {"source": "github", "repo": "tommystandards/python-standards"}
         },
         "team": {"source": {"source": "github", "repo": "team/plugins"}},
     },
@@ -21,7 +21,7 @@ LEGACY_CODEX = """\
 # keep this comment
 [marketplaces.tjentic-python]
 source_type = "git"
-source = "https://github.com/tjentic/python-standards.git"
+source = "https://github.com/tommystandards/python-standards.git"
 
 [marketplaces.team]
 source_type = "git"
@@ -59,7 +59,7 @@ def test_rust_repository_gets_the_rust_plugin(tmp_path: Path) -> None:
     assert command(tmp_path, "apply").returncode == 0
     assert json.loads((tmp_path / CLAUDE).read_text()) == {
         "extraKnownMarketplaces": {
-            "tjentic": {"source": {"source": "github", "repo": "tjentic/marketplace"}}
+            "tjentic": {"source": {"source": "github", "repo": "tommystandards/marketplace"}}
         },
         "enabledPlugins": {"rust@tjentic": True},
     }
@@ -67,7 +67,7 @@ def test_rust_repository_gets_the_rust_plugin(tmp_path: Path) -> None:
         "marketplaces": {
             "tjentic": {
                 "source_type": "git",
-                "source": "https://github.com/tjentic/marketplace.git",
+                "source": "https://github.com/tommystandards/marketplace.git",
             }
         },
         "plugins": {"rust@tjentic": {"enabled": True}},

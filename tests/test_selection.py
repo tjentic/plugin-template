@@ -21,7 +21,7 @@ def test_required_entries_select_a_detected_plugin(catalog: Catalog) -> None:
     required = required_entries(["Cargo.toml", "src/lib.rs"], catalog, [])
     assert required[CLAUDE] == {
         "extraKnownMarketplaces": {
-            "tjentic": {"source": {"source": "github", "repo": "tjentic/marketplace"}}
+            "tjentic": {"source": {"source": "github", "repo": "tommystandards/marketplace"}}
         },
         "enabledPlugins": {"rust@tjentic": True},
     }
@@ -29,7 +29,7 @@ def test_required_entries_select_a_detected_plugin(catalog: Catalog) -> None:
         "marketplaces": {
             "tjentic": {
                 "source_type": "git",
-                "source": "https://github.com/tjentic/marketplace.git",
+                "source": "https://github.com/tommystandards/marketplace.git",
             }
         },
         "plugins": {"rust@tjentic": {"enabled": True}},
@@ -103,7 +103,7 @@ def test_render_updates_replace_a_retired_entry_and_keep_other_settings(
                     "tjentic-python": {
                         "source": {
                             "source": "github",
-                            "repo": "tjentic/python-standards",
+                            "repo": "tommystandards/python-standards",
                         }
                     },
                     "team": {"source": {"source": "github", "repo": "team/plugins"}},
@@ -114,7 +114,7 @@ def test_render_updates_replace_a_retired_entry_and_keep_other_settings(
         CODEX: (
             "# keep this comment\n"
             '[marketplaces.tjentic-python]\nsource_type = "git"\n'
-            'source = "https://github.com/tjentic/python-standards.git"\n'
+            'source = "https://github.com/tommystandards/python-standards.git"\n'
             '[marketplaces.team]\nsource_type = "git"\nsource = "https://example.org/t.git"\n'
             '[plugins."python@tjentic-python"]\nenabled = true\n'
             '[plugins."x@team"]\nenabled = false\n'

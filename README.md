@@ -24,7 +24,7 @@ with `template:update-skill`.
 A new standard goes into the existing publisher repository that owns its
 language or subject. A framework's conventions, such as SeaORM, SQLx or Tauri,
 are a plugin inside its language's standards repository, listed in the
-[tjentic marketplace](https://github.com/tjentic/marketplace/blob/main/plugins.toml)
+[tjentic marketplace](https://github.com/tommystandards/marketplace/blob/main/plugins.toml)
 with its `path`. Never create a repository for it.
 
 ## How a publisher is laid out
@@ -77,7 +77,7 @@ only plugin, so a skill's path has the same shape everywhere.
 
 Select contributor standards for a new or existing repository with the
 `repo-standards` command. It reads the plugin list from the
-[tjentic marketplace](https://github.com/tjentic/marketplace), so setup and CI
+[tjentic marketplace](https://github.com/tommystandards/marketplace), so setup and CI
 share one list. Run these commands from this template checkout or install the
 command with `uv tool install .`.
 
@@ -112,7 +112,7 @@ and trust steps.
 A plugin is selected from files when its `match` patterns in the marketplace's
 `plugins.toml` fit one of the project's files, and otherwise by `--select`. The
 list is data and carries no commands to execute.
-[Plugin list](https://github.com/tjentic/marketplace/blob/main/plugins.toml)
+[Plugin list](https://github.com/tommystandards/marketplace/blob/main/plugins.toml)
 
 ## Install the authoring skills
 
@@ -122,14 +122,14 @@ fresh session in your project, then select `template:new-skill`.
 **Claude Code**
 
 ```sh
-claude plugin marketplace add tjentic/marketplace
+claude plugin marketplace add tommystandards/marketplace
 claude plugin install template@tjentic --scope local
 ```
 
 **Codex**
 
 ```sh
-codex plugin marketplace add tjentic/marketplace
+codex plugin marketplace add tommystandards/marketplace
 codex plugin add template@tjentic
 ```
 
@@ -139,7 +139,7 @@ project, set `enabled = false` in the user config under
 project's `.codex/config.toml`.
 
 To publish a new plugin, add it to the marketplace's
-[`plugins.toml`](https://github.com/tjentic/marketplace/blob/main/plugins.toml),
+[`plugins.toml`](https://github.com/tommystandards/marketplace/blob/main/plugins.toml),
 not to a publisher's own marketplace. This repository publishes no marketplace
 files.
 
@@ -153,7 +153,7 @@ uv run --locked python plugins/template/skills/tasks/new-skill/scripts/check_ski
 ```
 
 A plugin pins this repository by commit in `.github/workflows/`. For CI, check
-out the consumer and run the `tjentic/plugin-template` action pinned to a
+out the consumer and run the `tommystandards/plugin-template` action pinned to a
 reviewed commit. It checks every `plugins/<plugin>/`. The action fails for:
 
 - a plugin manifest or a `skills/` folder at the repository root, or no plugin at

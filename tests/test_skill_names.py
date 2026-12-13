@@ -100,7 +100,7 @@ def test_python_hook_requires_project_plugins(
                         "tjentic": {
                             "source": {
                                 "source": "github",
-                                "repo": "tjentic/marketplace",
+                                "repo": "tommystandards/marketplace",
                             }
                         }
                     },
@@ -112,7 +112,7 @@ def test_python_hook_requires_project_plugins(
         (tmp_path / ".codex").mkdir()
         (tmp_path / ".codex/config.toml").write_text(
             '[marketplaces.tjentic]\nsource_type = "git"\n'
-            'source = "https://github.com/tjentic/marketplace.git"\n'
+            'source = "https://github.com/tommystandards/marketplace.git"\n'
             f'[plugins."{plugin}"]\nenabled = {str(codex_enabled).lower()}\n'
             '[plugins."template@tjentic"]\nenabled = true\n',
             encoding="utf-8",

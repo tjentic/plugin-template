@@ -8,7 +8,7 @@ from marketplace.catalog import Catalog
 
 from repo_standards.cli import update
 
-MARKETPLACE_URL = "https://github.com/tjentic/marketplace.git"
+MARKETPLACE_URL = "https://github.com/tommystandards/marketplace.git"
 
 PLUGINS = """\
 name = "tjentic"
